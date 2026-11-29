@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>塔马拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+  #look{display:flex;flex-wrap:wrap;gap:8px}
+  #look button{font-size:13px;padding:6px 12px}
+  #names{margin:0;padding-left:1.6em;columns:2;column-gap:2em;font-size:14px;line-height:1.8;color:var(--ink)}
+  #names:empty::before{content:"（还没记下什么）";color:var(--dim);margin-left:-1.6em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与符号 · 之一 · 读到的第 6 座</p>
+    <h1>塔马拉</h1>
+    <p class="lede">在树木和石头之间走了好几天，眼睛只在一样东西是另一样东西的符号时才停下。到了塔马拉，满街都是招牌，看见的不是东西，是代表别的东西的形象。你以为在游览这座城，其实只是在记下她给自己和她的各个部分定好的名字。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" tabindex="0" role="img" aria-label="三段路：先是树木和石头之间的荒野，有老虎的足迹、一片沼泽、一丛木芙蓉；然后是塔马拉的一条街，墙上挂满招牌，有没挂招牌的房子、神庙、告示牌和货摊；最后是城外的空地和天上的云。点一样东西，看它说什么"></canvas>
+    <div class="caption" id="caption" aria-live="polite"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="go" type="button">走进塔马拉</button>
+    <button id="again" type="button">再走一遍</button>
+    <span class="meter" id="meter"></span>
+  </div>
+
+  <div id="look" aria-label="这一段能看的东西"></div>
+
+  <p class="moral" id="moral" aria-live="polite"></p>
+
+  <div>
+    <h2>你的本子</h2>
+    <ol id="names" aria-live="polite"></ol>
+  </div>
+
+  <p class="read-on">读于 2026-11-04 03:14（夜读），2026-11-30 做的，动手前回原章核过。三段路：进城前的荒野里，只有足迹、沼泽、木芙蓉会说话（老虎来过、底下有水、冬天要完了），树和石头点了也什么都不说，这棵跟那棵可以互相替换。进了城，每样东西点下去都只给一个名字：挂着的招牌说里面是什么铺子，画着狮子海豚塔楼星辰的盾牌说「以它为记号的某种东西」，告示说禁什么准什么，神像手里的东西让人认出是哪位神，没挂招牌的房子凭样子就是王宫、监狱、铸币厂、学校、妓院，摊上的货代表典雅、权力、学识、淫逸。名字都记进你的本子，门却一扇也不开，页面里没有画门后面。离开时城的真面目还是零。城外只有空地和云，云的形状是碰巧和风给的，可这时候点一朵云，它会说话了：一艘帆船，一只手，一头大象。进城前天上也有云，那时点了不说话——这一层是我的读法，书里只写了走的时候你已经在认云。文字是我的转述，不是原文。</p>
+
+  <nav class="cities"><a href="./marozia.html">← 马洛奇亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const HORIZON = { road: 520, out: 640 };
+  const CLOUD_NAMES = ['一艘帆船', '一只手', '一头大象'];
+
+  // ---- the road: trees and stones, and the three things that are signs of something else ----
+  const r0 = SC.rng(611);
+  const ROAD = [];
+  [[150, 600], [470, 560], [700, 640], [1010, 575], [1180, 700], [1420, 590], [260, 780]].forEach((p, i) =>
+    ROAD.push({ id: 'tree' + i, label: '一棵树', mute: '树木只是树木。这一棵跟那一棵可以互相替换。', x: p[0], y: p[1], r: 70, glyph: 'tree', s: .9 + r0() * .4 }));
+  [[560, 820], [930, 700], [1330, 860], [80, 900], [1500, 760], [760, 920]].forEach((p, i) =>
+    ROAD.push({ id: 'stone' + i, label: '一块石头', mute: '石头只是石头。', x: p[0], y: p[1], r: 50, glyph: 'stone', s: .8 + r0() * .5 }));
+  ROAD.push({ id: 'tracks', label: '沙上的足迹', name: '曾有老虎经过', x: 840, y: 800, r: 110, glyph: 'tracks' });
+  ROAD.push({ id: 'marsh', label: '一片沼泽', name: '底下有一脉水流相通', x: 1240, y: 640, r: 150, glyph: 'marsh' });
+  ROAD.push({ id: 'hibiscus', label: '木芙蓉', name: '冬季要结束了', x: 330, y: 690, r: 70, glyph: 'hibiscus' });
+  [[300, 170], [820, 120], [1300, 210]].forEach((p, i) =>
+    ROAD.push({ id: 'rcloud' + i, label: '天上的云', mute: '云从头顶过去，什么也不说。', x: p[0], y: p[1], r: 120, glyph: 'cloud', seed: 30 + i, drift: 6 + i * 3 }));
+
+  // ---- Tamara: everything gives you a name ----
+  const CITY = [];
+  const hang = [['pliers', '牙钳', '牙科诊所'], ['jug', '陶罐', '酒馆'], ['halberd', '戟', '卫队营地'], ['scales', '天平', '蔬菜水果铺'],
+                ['lion', '盾牌上的狮子', '以狮子为记号的某种东西'], ['dolphin', '盾牌上的海豚', '以海豚为记号的某种东西'],
+                ['tower', '盾牌上的塔楼', '以塔楼为记号的某种东西'], ['star', '盾牌上的星辰', '以星辰为记号的某种东西']];
+  hang.forEach((h, i) => CITY.push({ id: h[0], glyph: h[0], label: h[1], name: h[2], x: 110 + i * 197, y: 175, r: 78, kind: 'hang' }));
+  const houses = [['palace', '圆顶的大房子', '王宫'], ['prison', '窗上全是铁条的房子', '监狱'], ['mint', '冒烟的厚墙房子', '铸币厂'],
+                  ['school', '一长排小窗的房子', '学校'], ['brothel', '百叶窗关着的窄楼', '妓院']];
+  houses.forEach((h, i) => CITY.push({ id: h[0], glyph: h[0], label: h[1], name: h[2], x: 130 + i * 230, y: 440, r: 100, kind: 'house', door: [130 + i * 230 - 22, 500, 44, 70] }));
+  const gods = [['horn', '神像手里的羊角', '拿羊角的那一位神'], ['hourglass', '神像手里的沙漏', '拿沙漏的那一位神'], ['jelly', '神像手里的水母', '拿水母的那一位神']];
+  gods.forEach((g, i) => CITY.push({ id: g[0], glyph: g[0], label: g[1], name: g[2], x: 1290 + i * 100, y: 470, r: 46, kind: 'god' }));
+  const notices = [['nocart', '画着车的告示', '车辆不得进入小巷'], ['nopee', '画着凉亭的告示', '不得在凉亭后面解手'], ['nofish', '画着钓竿的告示', '不得在桥上垂钓'],
+                   ['zebra', '画着斑马的告示', '准许给斑马饮水'], ['bowls', '画着木球的告示', '准许打木球'], ['pyre', '画着火堆的告示', '准许焚烧亲友的尸体']];
+  notices.forEach((n, i) => CITY.push({ id: n[0], glyph: n[0], label: n[1], name: n[2], x: 90 + i * 138, y: 740, r: 60, kind: 'notice', no: i < 3 }));
+  const goods = [['headband', '绣花的护额带', '典雅'], ['palanquin', '镀金的轿子', '权力'], ['scrolls', '阿威罗伊的书卷', '学识'], ['anklet', '脚镯', '淫逸']];
+  goods.forEach((g, i) => CITY.push({ id: g[0], glyph: g[0], label: g[1], name: g[2], x: 1000 + i * 150, y: 760, r: 62, kind: 'goods' }));
+  const ALL_NAMES = CITY.length;
+
+  // ---- outside: empty land, sky, clouds that chance and the wind keep shaping ----
+  const OUT = [[260, 220], [700, 160], [1110, 260], [1430, 150], [480, 500], [1280, 500]].map((p, i) =>
+    ({ id: 'cloud' + i, label: '一朵云', x: p[0], y: p[1], r: 120, glyph: 'cloud', seed: 90 + i, drift: 8 + i * 2 }));
+
+  const SCENES = { road: ROAD, city: CITY, out: OUT };
+  let scene, looked, said, notes, cloudNames, stopped, last;
+
+  function reset(){
+    scene = 'road'; looked = new Set(); said = new Map(); notes = []; cloudNames = new Map(); stopped = 0; last = null;
+  }
+
+  const posT = t => reduce ? 0 : t;
+  function at(it, t){
+    if (it.glyph !== 'cloud') return [it.x, it.y];
+    const x = it.x + Math.sin(posT(t) * .05 + it.seed) * 30 + posT(t) * it.drift * .2;
+    return [((x + 200) % (W + 400) + W + 400) % (W + 400) - 200, it.y + Math.sin(posT(t) * .07 + it.seed * 2) * 8];
+  }
+
+  function look(id){
+    const it = SCENES[scene].find(x => x.id === id);
+    if (!it) return;
+    last = id;
+    if (scene === 'road'){
+      if (it.name){ if (!looked.has(id)) stopped += 1; looked.add(id); said.set(id, it.name); caption(it.label + '：' + it.name + '。'); }
+      else { caption(it.mute); }
+    } else if (scene === 'city'){
+      looked.add(id); said.set(id, it.name);
+      if (!notes.includes(it.name + '（' + it.label + '）')) notes.push(it.name + '（' + it.label + '）');
+      caption(it.label + '：' + it.name + '。' + (it.door ? '门关着。' : ''));
+    } else {
+      if (!cloudNames.has(id)) cloudNames.set(id, cloudNames.size < CLOUD_NAMES.length ? CLOUD_NAMES[cloudNames.size] : '……');
+      looked.add(id); said.set(id, cloudNames.get(id));
+      caption('一朵云：' + cloudNames.get(id) + '。');
+    }
+    ui(); st.redraw();
+  }
+
+  function go(){
+    if (scene === 'road'){ scene = 'city'; looked = new Set(); said = new Map(); last = null; caption('沿着两边墙上挂满招牌的街，走进塔马拉。'); }
+    else if (scene === 'city'){ scene = 'out'; looked = new Set(); said = new Map(); last = null; caption('出了城：空地一直铺到地平线，天上云在走。'); }
+    buildLook(); ui(); st.redraw();
+  }
+
+  // ---------------- drawing ----------------
+  function draw(ctx, t){
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.sky); g.addColorStop(1, C.skyHi);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (scene === 'road') drawRoad(ctx, t); else if (scene === 'city') drawCity(ctx); else drawOut(ctx, t);
+  }
+
+  // only: draw just that one's label (the street is too crowded for all of them; the rest are in your notebook)
+  function labels(ctx, list, t, only){
+    const items = [];
+    for (const it of list){
+      if (!said.has(it.id) || (only !== undefined && it.id !== only)) continue;
+      const [x, y] = at(it, t), up = y > 300;
+      items.push({ at: [x, y + (up ? -it.r * .55 : it.r * .55)], text: said.get(it.id), lx: Math.max(150, Math.min(W - 150, x)), ly: up ? y - it.r - 34 : y + it.r + 34 });
+    }
+    SC.annotate(ctx, items, { size: 30, color: C.lamp, line: C.lamp });
+  }
+
+  function drawRoad(ctx, t){
+    ctx.fillStyle = C.rule; ctx.globalAlpha = .45; ctx.fillRect(0, HORIZON.road, W, H - HORIZON.road); ctx.globalAlpha = 1;
+    labels(ctx, ROAD, t);
+    for (const it of ROAD){
+      const lit = looked.has(it.id), [x, y] = at(it, t);
+      ctx.strokeStyle = lit ? C.lamp : (it.name ? C.chalk : C.dim); ctx.fillStyle = C.rule; ctx.lineWidth = lit ? 4 : 2.5;
+      glyph(ctx, it.glyph, x, y, it.s || 1, it.seed);
+    }
+  }
+
+  function drawCity(ctx){
+    // The street: a long wall, a roofline, and the paving.
+    ctx.fillStyle = C.rule; ctx.globalAlpha = .55; ctx.fillRect(0, 280, W, 320); ctx.globalAlpha = .35; ctx.fillRect(0, 600, W, H - 600); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 80); ctx.lineTo(W, 80); ctx.stroke();
+    labels(ctx, CITY, 0, last);
+    for (const it of CITY){
+      const lit = looked.has(it.id);
+      ctx.strokeStyle = lit ? C.lamp : C.chalk; ctx.fillStyle = C.rule; ctx.lineWidth = lit ? 4 : 2.5;
+      if (it.kind === 'hang'){
+        // bracket from the roofline, then the board
+        ctx.beginPath(); ctx.moveTo(it.x, 80); ctx.lineTo(it.x, it.y - 62); ctx.stroke();
+        ctx.beginPath(); ctx.rect(it.x - 62, it.y - 62, 124, 124); ctx.globalAlpha = .8; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      }
+      if (it.kind === 'notice'){
+        ctx.beginPath(); ctx.arc(it.x, it.y, 52, 0, 6.29); ctx.globalAlpha = .8; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(it.x, it.y + 52); ctx.lineTo(it.x, it.y + 120); ctx.stroke();
+      }
+      glyph(ctx, it.glyph, it.x, it.y, it.kind === 'hang' ? .8 : 1);
+      if (it.kind === 'notice' && it.no){ ctx.beginPath(); ctx.moveTo(it.x - 37, it.y - 37); ctx.lineTo(it.x + 37, it.y + 37); ctx.stroke(); }
+      if (it.door){
+        // The door stays shut and drawn the same however long you look: the page has nothing behind it.
+        ctx.fillStyle = C.sky; ctx.globalAlpha = .9; ctx.fillRect(it.door[0], it.door[1], it.door[2], it.door[3]); ctx.globalAlpha = 1;
+        ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.strokeRect(it.door[0], it.door[1], it.door[2], it.door[3]);
+      }
+    }
+    // the stall under the goods
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(920, 830); ctx.lineTo(1540, 830); ctx.moveTo(950, 830); ctx.lineTo(950, 900); ctx.moveTo(1510, 830); ctx.lineTo(1510, 900); ctx.stroke();
+    // the temple front behind the three gods
+    ctx.beginPath(); ctx.moveTo(1230, 380); ctx.lineTo(1390, 310); ctx.lineTo(1550, 380); ctx.closePath(); ctx.stroke();
+  }
+
+  function drawOut(ctx, t){
+    ctx.fillStyle = C.rule; ctx.globalAlpha = .45; ctx.fillRect(0, HORIZON.out, W, H - HORIZON.out); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, HORIZON.out); ctx.lineTo(W, HORIZON.out); ctx.stroke();
+    for (const it of OUT){
+      const lit = looked.has(it.id), [x, y] = at(it, t);
+      ctx.strokeStyle = lit ? C.lamp : C.chalk; ctx.fillStyle = C.rule; ctx.lineWidth = lit ? 4 : 2.5;
+      glyph(ctx, 'cloud', x, y, 1, it.seed);
+    }
+    // After the clouds, not before: they drift over each other and would hide what you saw in them.
+    labels(ctx, OUT, t);
+  }
+
+  function glyph(ctx, k, x, y, s, seed){
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const fillStroke = () => { ctx.globalAlpha = .7; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke(); };
+    ctx.beginPath();
+    switch (k){
+      case 'tree': ctx.moveTo(0, 60); ctx.lineTo(0, 0); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -20, 38, 0, 6.29); fillStroke(); break;
+      case 'stone': ctx.ellipse(0, 0, 44, 24, -.1, 0, 6.29); fillStroke(); break;
+      case 'cloud': {
+        const r = SC.rng(seed || 1);
+        for (let i = 0; i < 5; i++){ const cx = -80 + i * 40, cy = (r() - .5) * 30, rr = 30 + r() * 26; ctx.moveTo(cx + rr, cy); ctx.arc(cx, cy, rr, 0, 6.29); }
+        fillStroke(); break;
+      }
+      case 'tracks': for (let i = 0; i < 5; i++){ const px = -90 + i * 45, py = (i % 2 ? 14 : -14) - i * 6; ctx.moveTo(px + 9, py); ctx.arc(px, py, 9, 0, 6.29); for (let j = -1; j <= 1; j++){ ctx.moveTo(px + j * 8 + 3, py - 14); ctx.arc(px + j * 8, py - 14, 3, 0, 6.29); } } ctx.stroke(); break;
+      case 'marsh': ctx.ellipse(0, 0, 150, 40, 0, 0, 6.29); fillStroke(); ctx.beginPath(); for (let i = -4; i <= 4; i++){ ctx.moveTo(i * 30, 10); ctx.lineTo(i * 30 + 6, -40); } ctx.stroke(); break;
+      case 'hibiscus': ctx.moveTo(0, 60); ctx.lineTo(0, 10); for (let i = 0; i < 5; i++){ const a = i * 1.2566 - 1.57; ctx.moveTo(Math.cos(a) * 30 + 14, Math.sin(a) * 30 - 10); ctx.arc(Math.cos(a) * 30, Math.sin(a) * 30 - 10, 14, 0, 6.29); } ctx.stroke(); break;
+      case 'pliers': ctx.moveTo(-30, -45); ctx.lineTo(20, 40); ctx.moveTo(30, -45); ctx.lineTo(-20, 40); ctx.moveTo(-20, 40); ctx.arc(-20, 50, 10, -1.57, 4.71); ctx.moveTo(20, 40); ctx.arc(20, 50, 10, -1.57, 4.71); ctx.stroke(); break;
+      case 'jug': ctx.ellipse(0, 15, 34, 38, 0, 0, 6.29); ctx.moveTo(-12, -22); ctx.lineTo(-12, -48); ctx.lineTo(12, -48); ctx.lineTo(12, -22); ctx.moveTo(30, -5); ctx.quadraticCurveTo(58, 10, 30, 30); ctx.stroke(); break;
+      case 'halberd': ctx.moveTo(0, 55); ctx.lineTo(0, -55); ctx.moveTo(0, -40); ctx.quadraticCurveTo(40, -30, 0, -5); ctx.moveTo(0, -40); ctx.lineTo(-18, -25); ctx.stroke(); break;
+      case 'scales': ctx.moveTo(0, 50); ctx.lineTo(0, -45); ctx.moveTo(-45, -35); ctx.lineTo(45, -35); ctx.moveTo(-45, -35); ctx.lineTo(-60, 5); ctx.lineTo(-30, 5); ctx.closePath(); ctx.moveTo(45, -35); ctx.lineTo(30, 5); ctx.lineTo(60, 5); ctx.closePath(); ctx.stroke(); break;
+      case 'lion': ctx.arc(0, 0, 22, 0, 6.29); for (let i = 0; i < 12; i++){ const a = i * .5236; ctx.moveTo(Math.cos(a) * 26, Math.sin(a) * 26); ctx.lineTo(Math.cos(a) * 42, Math.sin(a) * 42); } ctx.stroke(); break;
+      case 'dolphin': ctx.moveTo(-45, 20); ctx.quadraticCurveTo(-10, -50, 45, -5); ctx.quadraticCurveTo(10, 0, -45, 20); ctx.moveTo(0, -24); ctx.lineTo(8, -45); ctx.lineTo(16, -20); ctx.stroke(); break;
+      case 'tower': ctx.rect(-22, -25, 44, 70); for (let i = -22; i < 22; i += 15){ ctx.rect(i, -38, 8, 13); } ctx.stroke(); break;
+      case 'star': for (let i = 0; i < 10; i++){ const a = i * .6283 - 1.57, rr = i % 2 ? 18 : 45; i ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.closePath(); ctx.stroke(); break;
+      case 'palace': ctx.rect(-95, -40, 190, 170); ctx.moveTo(45, -40); ctx.arc(0, -40, 45, 0, Math.PI, true); for (let i = -70; i <= 70; i += 35){ ctx.moveTo(i, -20); ctx.lineTo(i, 50); } fillStroke(); break;
+      case 'prison': ctx.rect(-95, -60, 190, 190); for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++){ const wx = -75 + c * 55, wy = -45 + r * 50; ctx.rect(wx, wy, 40, 32); for (let b = 1; b < 4; b++){ ctx.moveTo(wx + b * 10, wy); ctx.lineTo(wx + b * 10, wy + 32); } } fillStroke(); break;
+      case 'mint': ctx.rect(-95, -30, 190, 160); ctx.rect(50, -90, 26, 60); ctx.moveTo(63, -100); ctx.quadraticCurveTo(40, -125, 70, -145); fillStroke(); break;
+      case 'school': ctx.rect(-105, -20, 210, 150); for (let i = 0; i < 6; i++){ ctx.rect(-95 + i * 33, 5, 20, 26); } fillStroke(); break;
+      case 'brothel': ctx.rect(-55, -110, 110, 240); for (let r = 0; r < 3; r++){ ctx.rect(-35, -95 + r * 55, 70, 36); for (let b = 1; b < 6; b++){ ctx.moveTo(-35, -95 + r * 55 + b * 6); ctx.lineTo(35, -95 + r * 55 + b * 6); } } fillStroke(); break;
+      case 'horn': case 'hourglass': case 'jelly': {
+        // a god on a plinth, holding its attribute
+        ctx.rect(-26, 50, 52, 30); ctx.moveTo(0, -40); ctx.arc(0, -52, 12, 1.57, 7.85); ctx.moveTo(0, -40); ctx.lineTo(0, 50); ctx.moveTo(-20, 50); ctx.lineTo(0, 0); ctx.lineTo(20, 50); ctx.moveTo(0, -25); ctx.lineTo(26, -10); ctx.stroke();
+        ctx.beginPath();
+        if (k === 'horn'){ ctx.moveTo(26, -10); ctx.quadraticCurveTo(52, -20, 44, -46); ctx.quadraticCurveTo(38, -22, 26, -16); }
+        if (k === 'hourglass'){ ctx.moveTo(18, -30); ctx.lineTo(42, -30); ctx.lineTo(18, 6); ctx.lineTo(42, 6); ctx.closePath(); }
+        if (k === 'jelly'){ ctx.moveTo(46, -20); ctx.arc(32, -20, 14, 0, Math.PI, true); for (let i = 0; i < 4; i++){ ctx.moveTo(22 + i * 7, -20); ctx.lineTo(22 + i * 7, 2); } }
+        ctx.stroke(); break;
+      }
+      case 'nocart': ctx.rect(-28, -14, 56, 22); ctx.moveTo(-6, 20); ctx.arc(-14, 20, 8, 0, 6.29); ctx.moveTo(22, 20); ctx.arc(14, 20, 8, 0, 6.29); ctx.stroke(); break;
+      case 'nopee': ctx.moveTo(-30, -6); ctx.lineTo(0, -30); ctx.lineTo(30, -6); ctx.moveTo(-24, -6); ctx.lineTo(-24, 28); ctx.moveTo(24, -6); ctx.lineTo(24, 28); ctx.stroke(); break;
+      case 'nofish': ctx.moveTo(-34, 20); ctx.quadraticCurveTo(0, -4, 34, 20); ctx.moveTo(-10, 10); ctx.lineTo(20, -30); ctx.lineTo(24, 14); ctx.stroke(); break;
+      case 'zebra': ctx.rect(-26, -14, 46, 22); ctx.moveTo(20, -14); ctx.lineTo(30, -30); for (let i = -18; i < 20; i += 10){ ctx.moveTo(i, -14); ctx.lineTo(i, 8); } ctx.moveTo(-34, 30); ctx.lineTo(34, 30); ctx.stroke(); break;
+      case 'bowls': ctx.arc(-14, 12, 14, 0, 6.29); ctx.moveTo(30, 12); ctx.arc(20, 12, 10, 0, 6.29); ctx.moveTo(-30, 30); ctx.lineTo(30, 30); ctx.stroke(); break;
+      case 'pyre': for (let i = 0; i < 3; i++){ ctx.moveTo(-30, 28 - i * 8); ctx.lineTo(30, 28 - i * 8); } ctx.moveTo(-14, 10); ctx.quadraticCurveTo(-10, -20, 0, -32); ctx.quadraticCurveTo(10, -20, 14, 10); ctx.stroke(); break;
+      case 'headband': ctx.ellipse(0, 0, 50, 18, 0, 0, 6.29); for (let i = -40; i < 40; i += 12){ ctx.moveTo(i, -6); ctx.lineTo(i + 6, 6); ctx.lineTo(i + 12, -6); } ctx.stroke(); break;
+      case 'palanquin': ctx.rect(-36, -40, 72, 60); ctx.moveTo(-60, 10); ctx.lineTo(60, 10); ctx.moveTo(-44, -40); ctx.lineTo(0, -62); ctx.lineTo(44, -40); fillStroke(); break;
+      case 'scrolls': for (let i = 0; i < 3; i++){ ctx.rect(-40, 10 - i * 22, 80, 18); ctx.moveTo(-40 + 9, 19 - i * 22); ctx.arc(-40, 19 - i * 22, 9, 0, 6.29); } ctx.stroke(); break;
+      case 'anklet': ctx.ellipse(0, 0, 40, 22, 0, 0, 6.29); for (let i = 0; i < 5; i++){ const a = .4 + i * .58; ctx.moveTo(Math.cos(a) * 40 + 6, Math.sin(a) * 22 + 8); ctx.arc(Math.cos(a) * 40, Math.sin(a) * 22 + 8, 6, 0, 6.29); } ctx.stroke(); break;
+    }
+    ctx.restore();
+  }
+
+  // ---------------- page ----------------
+  function caption(s){ document.getElementById('caption').textContent = s; }
+  function buildLook(){
+    const row = document.getElementById('look'); row.textContent = '';
+    const seen = new Set();
+    for (const it of SCENES[scene]){
+      const key = it.label; if (scene === 'road' && seen.has(key)) continue; seen.add(key);
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'look-' + it.id; b.textContent = it.label;
+      b.addEventListener('click', () => look(it.id)); row.appendChild(b);
+    }
+  }
+  function ui(){
+    const go = document.getElementById('go');
+    go.textContent = scene === 'road' ? '走进塔马拉' : scene === 'city' ? '离开塔马拉' : '已经出城了';
+    go.disabled = scene === 'out';
+    const m = document.getElementById('meter');
+    if (scene === 'road') m.textContent = '眼睛停下 ' + stopped + ' 处 · 树和石头说了 0 句';
+    else if (scene === 'city') m.textContent = '本子上 ' + notes.length + ' / ' + ALL_NAMES + ' 个名字 · 推开的门 0';
+    else m.textContent = '认出的云 ' + cloudNames.size + ' · 本子上 ' + notes.length + ' 个名字 · 她的真面目 0';
+    document.getElementById('moral').textContent =
+      scene === 'road' ? '眼睛只在一样东西是另一样东西的符号时才停下。其余的都寂静无声，可以互相替换。'
+      : scene === 'city' ? (notes.length ? '你以为在游览塔马拉，记下的却只是她给自己和她的各个部分定好的名字。' : '眼中所见的不是物品，是代表别的物品的形象。随便点哪样。')
+      : (cloudNames.size ? '云的形状是碰巧和风给的，你已经在认它们的轮廓了。' : '不管招牌底下包着藏着什么，离开时你都不会知道她的真面目。');
+    const ol = document.getElementById('names'); ol.textContent = '';
+    for (const n of notes){ const li = document.createElement('li'); li.textContent = n; ol.appendChild(li); }
+  }
+
+  const canvas = document.getElementById('c');
+  function hit(e){
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H, t = reduce ? 0 : performance.now() / 1000;
+    let best = null, bd = Infinity;
+    for (const it of SCENES[scene]){ const [ix, iy] = at(it, t), d = Math.hypot(ix - x, iy - y); if (d < it.r && d < bd){ bd = d; best = it; } }
+    if (best) look(best.id);
+  }
+  canvas.addEventListener('click', hit);
+  document.getElementById('go').addEventListener('click', go);
+  document.getElementById('again').addEventListener('click', () => { reset(); caption('树木和石头之间的路。'); buildLook(); ui(); st.redraw(); });
+
+  reset();
+  const st = SC.stage(canvas, W, H, draw);
+  caption('树木和石头之间的路。'); buildLook(); ui();
+})();
+</script>
+</body>
+</html>

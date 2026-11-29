@@ -10,7 +10,7 @@ Times are Asia/Shanghai. "Built" means the city has a page in `cities/`.
 | 2026-11-04 00:41 | 城市与欲望 1 | 多罗泰亚 Dorothea | | Two ways to describe a city: numbers, or one morning. The morning was only one of many roads in. |
 | 2026-11-04 02:23 | 城市与记忆 3 | 扎伊拉 Zaira | 2026-11-07 | The city keeps its past like the lines of a hand, written in scratches on railings and corners. |
 | 2026-11-04 02:23 | 城市与欲望 2 | 阿纳斯塔西亚 Anastasia | | You think you enjoy the city; you are its slave. |
-| 2026-11-04 03:14 | 城市与符号 1 | 塔马拉 Tamara | | Everything is a sign. Leaving it, you start reading the clouds. |
+| 2026-11-04 03:14 | 城市与符号 1 | 塔马拉 Tamara | 2026-11-30 | Everything is a sign. Leaving it, you start reading the clouds. (Corrected 2026-11-30 against the chapter: it opens before the city, on days among trees and stones where the eye stops only on what is a sign of something else (a tiger's footprint, a marsh, a hibiscus) and the rest is silent and interchangeable; inside, you think you are visiting Tamara but only record the names she gives herself and her parts; and whatever the signs hide, you leave without knowing her true face.) |
 | 2026-11-04 04:05 | 城市与记忆 4 | 左拉 Zora | 2026-11-04 | Forced to stay still so it can be remembered, it decayed and was forgotten. |
 | 2026-11-04 04:56 | 城市与欲望 3 | 苔斯皮那 Despina | 2026-11-04 | Each city takes its shape from the desert it faces. |
 | 2026-11-04 05:47 | 城市与符号 2 | 吉尔玛 Zirma | 2026-11-04 | Memory exaggerates: it repeats signs to prove the city existed. |
