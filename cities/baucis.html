@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>宝琪 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+  #look, #hyps{display:flex;flex-wrap:wrap;gap:8px}
+  #look button, #hyps button{font-size:13px;padding:6px 12px}
+  #hyps[hidden], #look:empty{display:none}
+  #hyps button[aria-pressed="true"]{border-color:var(--lamp);color:var(--lamp)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与眼睛 · 之三 · 读到的第 29 座</p>
+    <h1>宝琪</h1>
+    <p class="lede">在树林里走上七天，还见不到城市的影子，其实已经到了。细长的支架一根根穿进云层，撑着上面整座城。居民极少下到地面：上面有他们需要的一切。城的一切都不接触地面，除了那些黄脚绿鸠似的高脚支架，和晴天落在叶子上的、有孔多角的影子。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" tabindex="0" role="img" aria-label="先是树林，一天一天往里走；第七天林子里多了几根细长的黄色支架，一直穿进云里，晴天时叶子上落着有孔的多角形影子。登上云梯，是云层上面的城，城边站着几个居民，各拿一架望远镜往下看。点一个居民，看他的望远镜里是什么"></canvas>
+    <div class="caption" id="caption" aria-live="polite"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="go" type="button">再走一天</button>
+    <button id="weather" type="button">换成阴天</button>
+    <button id="again" type="button">再走一遍</button>
+    <span class="meter" id="meter"></span>
+  </div>
+
+  <div id="look" aria-label="城边的居民"></div>
+  <div id="hyps" aria-label="关于宝琪的居民，三种假设" hidden>
+    <button id="hyp-hate" type="button" aria-pressed="false">他们憎恨地球</button>
+    <button id="hyp-awe" type="button" aria-pressed="false">他们敬畏地球</button>
+    <button id="hyp-love" type="button" aria-pressed="false">他们喜欢自己出生之前的地球</button>
+  </div>
+
+  <p class="moral" id="moral" aria-live="polite"></p>
+
+  <p class="read-on">读于 2026-11-08 02:58（夜读），2026-12-01 做的，动手前回原章核过。头六天的林子一天换一片，什么都没有；第七天林子看着还是林子，只多了三根黄色的细支架，从地上一直穿进云里，晴天时两丛矮树的叶子上落着有孔的多角形影子，阴天就没有。从地面上，你看得见的城只有这两样，计数里「看见的城」一直是零。登上云梯到了云上，城边站着六个居民，各拿一架望远镜往下看：两个看一片树叶，两个看一块石子，两个看一只蚂蚁。望远镜里只有那样东西，没有支架，也没有城的影子，书里说他们在冥思自己杳然的存在。三种假设可以按，按哪一个，画面一笔都不变，城里的人照样站在上面往下看——这一层是我的读法，书只列了三种假设、没说哪个对。文字是我的转述，不是原文。</p>
+
+  <nav class="cities"><a href="./tamara.html">← 塔马拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GROUND = 860, FOG = 130, DECK = 470, CLOUDTOP = 560;
+  const STILT_X = [380, 900, 1370];
+  const SHADOWS = [{ id: 'shadow0', x: 640, y: 770 }, { id: 'shadow1', x: 1150, y: 780 }];
+  const THING = { leaf: '一片树叶', stone: '一块石子', ant: '一只蚂蚁' };
+  const PEOPLE = ['leaf', 'stone', 'ant', 'leaf', 'stone', 'ant'].map((k, i) => ({ id: 'p' + i, thing: k, x: 170 + i * 252, seed: 40 + i }));
+  const HYP = {
+    hate: '假设一：他们憎恨地球。',
+    awe: '假设二：他们敬畏地球，乃至尽量避免与地面的任何接触。',
+    love: '假设三：他们喜欢自己出生之前的地球，用各种望远镜不知疲倦地观察每一片树叶、每一块石子、每一只蚂蚁，着迷地冥思自己杳然的存在。',
+  };
+
+  let scene, day, sunny, seen, last, hyp;
+  function reset(){ scene = 'forest'; day = 1; sunny = true; seen = new Map(); last = null; hyp = null; }
+
+  const posT = t => reduce ? 0 : t;
+  const stiltsHere = () => day === 7;
+  const shadowsHere = () => day === 7 && sunny;
+
+  function trees(){
+    const r = SC.rng(100 + day), out = [];
+    for (let i = 0; i < 9; i++) out.push({ x: 90 + i * 175 + (r() - .5) * 110, h: 380 + r() * 220, w: 90 + r() * 60, s: r() });
+    return out;
+  }
+
+  // ---------------- drawing ----------------
+  function draw(ctx, t){
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.sky); g.addColorStop(1, C.skyHi);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    if (scene === 'forest') drawForest(ctx, t); else drawCity(ctx, t);
+  }
+
+  function cloudBand(ctx, t, y, n, seed, s){
+    const r = SC.rng(seed);
+    ctx.fillStyle = C.chalk; ctx.strokeStyle = C.chalk; ctx.lineWidth = 2;
+    for (let i = 0; i < n; i++){
+      const x0 = i * (W + 300) / n - 150, dy = (r() - .5) * 40;
+      const x = ((x0 + posT(t) * (6 + i % 3 * 3) + 300) % (W + 300) + W + 300) % (W + 300) - 300;
+      ctx.beginPath();
+      for (let k = 0; k < 4; k++){ const rr = (40 + r() * 30) * s, cx = x + k * 55 * s; ctx.moveTo(cx + rr, y + dy); ctx.arc(cx, y + dy, rr, 0, 6.29); }
+      ctx.globalAlpha = .35; ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawForest(ctx, t){
+    // ground
+    ctx.fillStyle = C.rule; ctx.globalAlpha = .5; ctx.fillRect(0, GROUND, W, H - GROUND); ctx.globalAlpha = 1;
+    // trees
+    for (const tr of trees()){
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(tr.x, GROUND); ctx.lineTo(tr.x, GROUND - tr.h); ctx.stroke();
+      ctx.fillStyle = C.rule; ctx.strokeStyle = C.chalk; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(tr.x, GROUND - tr.h, tr.w, tr.w * .8, 0, 0, 6.29); ctx.globalAlpha = .85; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    }
+    // the low bushes the shadows fall on (there every day; the shadows only on day seven, in sun)
+    for (const sh of SHADOWS){
+      ctx.fillStyle = C.dim;
+      ctx.beginPath(); for (let k = -4; k <= 4; k++){ const lx = sh.x + k * 40; ctx.moveTo(lx + 44, sh.y + Math.abs(k) * 6); ctx.ellipse(lx, sh.y + Math.abs(k) * 6, 44, 30 - Math.abs(k) * 2, k * .25, 0, 6.29); }
+      ctx.globalAlpha = .55; ctx.fill(); ctx.globalAlpha = 1;
+      if (shadowsHere()) shadow(ctx, sh.x, sh.y);
+    }
+    // the stilts: thin, far apart, yellow-legged, straight up through the cloud and out of the picture
+    if (stiltsHere()){
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 7; ctx.lineCap = 'butt';
+      for (const x of STILT_X){ ctx.beginPath(); ctx.moveTo(x, GROUND + 4); ctx.lineTo(x, -10); ctx.stroke(); }
+    }
+    // the cloud the stilts go into
+    ctx.fillStyle = C.chalk; ctx.globalAlpha = .18; ctx.fillRect(0, 0, W, FOG); ctx.globalAlpha = 1;
+    cloudBand(ctx, t, 70, 7, 7, 1);
+  }
+
+  // a many-cornered shadow with holes in it
+  function shadow(ctx, x, y){
+    ctx.fillStyle = C.sky; ctx.globalAlpha = .75;
+    ctx.beginPath();
+    const r = SC.rng(Math.round(x));
+    for (let i = 0; i < 7; i++){ const a = i / 7 * 6.283, rr = 120 + r() * 40; const px = x + Math.cos(a) * rr * 1.4, py = y + Math.sin(a) * rr * .35; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.closePath();
+    for (let h = 0; h < 4; h++){
+      const hx = x - 105 + h * 70, hy = y + (h % 2 ? 10 : -12);
+      for (let i = 0; i < 5; i++){ const a = -i / 5 * 6.283, px = hx + Math.cos(a) * 16, py = hy + Math.sin(a) * 7; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      ctx.closePath();
+    }
+    ctx.fill('evenodd'); ctx.globalAlpha = 1;
+  }
+
+  function drawCity(ctx, t){
+    // stilts from the deck down into the cloud (below the cloud top you can't see them)
+    ctx.strokeStyle = C.lamp; ctx.lineWidth = 7; ctx.lineCap = 'butt';
+    for (const x of STILT_X){ ctx.beginPath(); ctx.moveTo(x, DECK); ctx.lineTo(x, CLOUDTOP + 20); ctx.stroke(); }
+    // the deck and the houses on it: everything they need is up here
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(60, DECK); ctx.lineTo(W - 60, DECK); ctx.stroke();
+    const r = SC.rng(9);
+    ctx.fillStyle = C.rule; ctx.lineWidth = 2.5;
+    for (let i = 0; i < 11; i++){
+      const hx = 110 + i * 134, hw = 80 + r() * 40, hh = 90 + r() * 150;
+      ctx.beginPath(); ctx.rect(hx - hw / 2, DECK - 60 - hh, hw, hh); ctx.moveTo(hx - hw / 2 - 8, DECK - 60 - hh); ctx.lineTo(hx, DECK - 60 - hh - 40); ctx.lineTo(hx + hw / 2 + 8, DECK - 60 - hh);
+      ctx.globalAlpha = .8; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    }
+    // the people at the edge, each with a telescope pointed down
+    for (const p of PEOPLE){
+      const lit = p.id === last;
+      SC.figure(ctx, lit ? C.lamp : C.ink, p.x, DECK - 4, 1.6);
+      ctx.strokeStyle = lit ? C.lamp : C.chalk; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x + 14, DECK - 52); ctx.lineTo(p.x + 70, DECK - 6); ctx.stroke();
+    }
+    // the cloud sea under the city
+    ctx.fillStyle = C.chalk; ctx.globalAlpha = .22; ctx.fillRect(0, CLOUDTOP, W, 160); ctx.globalAlpha = 1;
+    cloudBand(ctx, t, CLOUDTOP + 40, 9, 21, 1.2);
+    cloudBand(ctx, t, CLOUDTOP + 120, 8, 22, 1);
+    // what one telescope sees: only the thing, never the stilts, never the city's shadow
+    if (last){ const p = PEOPLE.find(q => q.id === last); lens(ctx, p, t); }
+  }
+
+  function lens(ctx, p, t){
+    const cx = Math.max(200, Math.min(W - 200, p.x + 70)), cy = 830, R = 150;
+    ctx.strokeStyle = C.lamp; ctx.lineWidth = 2; ctx.globalAlpha = .6; ctx.setLineDash([6, 8]);
+    ctx.beginPath(); ctx.moveTo(p.x + 70, DECK - 6); ctx.lineTo(cx, cy - R); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.29); ctx.fillStyle = C.skyHi; ctx.fill(); ctx.clip();
+    ctx.fillStyle = C.rule; ctx.globalAlpha = .5; ctx.fillRect(cx - R, cy + 40, R * 2, R); ctx.globalAlpha = 1;
+    thing(ctx, p.thing, cx, cy, p.seed, t);
+    ctx.restore();
+    ctx.strokeStyle = C.lamp; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.29); ctx.stroke();
+  }
+
+  function thing(ctx, k, x, y, seed, t){
+    const r = SC.rng(seed);
+    ctx.strokeStyle = C.ink; ctx.fillStyle = C.chalk; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath();
+    if (k === 'leaf'){
+      const a = (r() - .5) * .8;
+      ctx.save(); ctx.translate(x, y + 10); ctx.rotate(a);
+      ctx.moveTo(-90, 0); ctx.quadraticCurveTo(0, -60, 90, 0); ctx.quadraticCurveTo(0, 60, -90, 0);
+      ctx.globalAlpha = .7; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-110, 0); ctx.lineTo(80, 0); for (let i = -2; i <= 2; i++){ ctx.moveTo(i * 28, 0); ctx.lineTo(i * 28 + 22, -24); ctx.moveTo(i * 28, 0); ctx.lineTo(i * 28 + 22, 24); } ctx.stroke();
+      ctx.restore();
+    } else if (k === 'stone'){
+      ctx.moveTo(x - 80, y + 40);
+      for (let i = 1; i <= 9; i++){ const a = Math.PI + i / 9 * Math.PI, rr = 70 + r() * 20; ctx.lineTo(x + Math.cos(a) * rr * 1.2, y + 40 + Math.sin(a) * rr * .8); }
+      ctx.closePath(); ctx.globalAlpha = .7; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 30, y); ctx.lineTo(x - 10, y - 20); ctx.moveTo(x + 20, y + 10); ctx.lineTo(x + 40, y - 6); ctx.stroke();
+    } else {
+      // an ant, walking slowly across the lens (standing still if you asked for less motion)
+      const ax = x + Math.sin(posT(t) * .6 + seed) * 40, ay = y + 50;
+      ctx.save(); ctx.translate(ax, ay); ctx.scale(2, 2); ctx.translate(-ax, -ay);
+      ctx.fillStyle = C.ink;
+      [[-26, 10], [0, 8], [24, 12]].forEach(([dx, rr]) => { ctx.moveTo(ax + dx + rr, ay); ctx.arc(ax + dx, ay, rr, 0, 6.29); });
+      ctx.fill();
+      ctx.beginPath();
+      for (let i = -1; i <= 1; i++){ ctx.moveTo(ax + i * 8, ay); ctx.lineTo(ax + i * 14 - 6, ay + 22); ctx.moveTo(ax + i * 8, ay); ctx.lineTo(ax + i * 14 - 6, ay - 22); }
+      ctx.moveTo(ax - 32, ay - 6); ctx.lineTo(ax - 48, ay - 22); ctx.moveTo(ax - 32, ay - 4); ctx.lineTo(ax - 50, ay - 6);
+      ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+    }
+  }
+
+  // ---------------- what happens ----------------
+  function go(){
+    if (scene === 'forest' && day < 7){
+      day += 1;
+      caption(day < 7 ? '第' + '一二三四五六七'[day - 1] + '天。还是树林，见不到城市的影子。' : '第七天。还见不到城市的影子，其实你已经到了。');
+    } else if (scene === 'forest'){
+      scene = 'city'; last = null; caption('登上云梯，走进宝琪。脚下是云。');
+    } else {
+      scene = 'forest'; caption('回到林子里。第七天，跟刚才一样。');
+    }
+    ui(); st.redraw();
+  }
+
+  function look(id){
+    const p = PEOPLE.find(q => q.id === id); if (!p) return;
+    last = id;
+    if (!seen.has(id)) seen.set(id, p.thing);
+    caption('这一架望远镜对着' + THING[p.thing] + '。');
+    ui(); st.redraw();
+  }
+
+  function forestTap(x, y){
+    if (stiltsHere()) for (const sx of STILT_X) if (Math.abs(x - sx) < 30 && y < GROUND){ caption('一根细长的支架，像黄脚绿鸠的腿，一直穿进云层。'); return; }
+    if (shadowsHere()) for (const sh of SHADOWS) if (Math.abs(x - sh.x) < 180 && Math.abs(y - sh.y) < 60){ caption('叶子上有孔、多角的影子。上面是什么，从这儿看不见。'); return; }
+    caption(y > GROUND ? '地面。' : '一棵树。');
+  }
+
+  // ---------------- page ----------------
+  function caption(s){ document.getElementById('caption').textContent = s; }
+  function count(k){ let n = 0; for (const v of seen.values()) if (v === k) n++; return n; }
+  function ui(){
+    const go = document.getElementById('go');
+    go.textContent = scene === 'city' ? '回到林子里' : day < 7 ? '再走一天' : '登上云梯';
+    const wb = document.getElementById('weather');
+    wb.textContent = sunny ? '换成阴天' : '换成晴天';
+    wb.hidden = scene === 'city';
+    const m = document.getElementById('meter');
+    if (scene === 'forest') m.textContent = '第 ' + day + ' 天 · 支架 ' + (stiltsHere() ? STILT_X.length : 0) + ' 根 · 叶子上的影子 ' + (shadowsHere() ? SHADOWS.length : 0) + ' 片 · 看见的城 0';
+    else m.textContent = '居民 ' + PEOPLE.length + ' · 下到地面的 0 · 树叶 ' + count('leaf') + ' · 石子 ' + count('stone') + ' · 蚂蚁 ' + count('ant') + ' · 望远镜里的宝琪 0';
+    const row = document.getElementById('look'); row.textContent = '';
+    if (scene === 'city') PEOPLE.forEach((p, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.id = 'look-' + p.id; b.textContent = '第 ' + (i + 1) + ' 个人的望远镜';
+      b.addEventListener('click', () => look(p.id)); row.appendChild(b);
+    });
+    document.getElementById('hyps').hidden = scene !== 'city';
+    for (const k of Object.keys(HYP)) document.getElementById('hyp-' + k).setAttribute('aria-pressed', String(hyp === k));
+    document.getElementById('moral').textContent =
+      scene === 'forest' ? (day < 7 ? '在树林里走上七天，还见不到城市的影子。' : '城的一切都不接触地面，除了这些高脚支架，和晴天落在叶子上的影子。' + (sunny ? '' : '今天阴天，影子没有。'))
+      : hyp ? HYP[hyp] + '不管信哪一种，他们做的事都一样：留在上面，往下看。'
+      : '关于宝琪的居民，有三种假设。按哪一种都行。';
+  }
+
+  const canvas = document.getElementById('c');
+  canvas.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+    if (scene === 'forest'){ forestTap(x, y); return; }
+    let best = null, bd = 90;
+    for (const p of PEOPLE){ const d = Math.hypot(p.x + 30 - x, DECK - 40 - y); if (d < bd){ bd = d; best = p; } }
+    if (best) look(best.id);
+  });
+  document.getElementById('go').addEventListener('click', go);
+  document.getElementById('weather').addEventListener('click', () => { sunny = !sunny; caption(sunny ? '晴天。' : '阴天。'); ui(); st.redraw(); });
+  for (const k of Object.keys(HYP)) document.getElementById('hyp-' + k).addEventListener('click', () => { hyp = k; ui(); st.redraw(); });
+  document.getElementById('again').addEventListener('click', () => { reset(); caption('第一天。树林。'); ui(); st.redraw(); });
+
+  reset();
+  const st = SC.stage(canvas, W, H, draw);
+  caption('第一天。树林。'); ui();
+})();
+</script>
+</body>
+</html>
