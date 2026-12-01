@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>特奥朵拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">隐蔽的城市 · 之四 · 读到的第 54 座</p>
+    <h1>特奥朵拉</h1>
+    <p class="lede">数百年里，刚赶走一个敌人，另一个就强大起来：秃鹰飞走了，还要对付群蛇；蜘蛛灭了，苍蝇又黑压压地繁殖起来；胜了白蚁，城又落到木蛀虫手里。最后是老鼠，一代比一代强健，直到一场极端的大屠杀。城成了只属于人类的城，图书馆里收着布封和林内的书，好让人记得有过动物。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" tabindex="0" role="img" aria-label="上半是城：一排房子，每间屋里一张床，床上有人睡着。地面下是阴沟，再往下是保存古籍的地下书库，有一排柱子和一条水道。左上角是一张清单，赶走一种就划掉一种。最后城里只剩人，书库中间一格书架亮着；之后每过一年，书库的柱头或水道里跳出一只清单上从没有过的东西，钻到睡着的人床头"></canvas>
+    <div class="caption" id="caption" aria-live="polite"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="go" type="button">赶走它们</button>
+    <button id="year" type="button" hidden>又过了一年</button>
+    <button id="again" type="button">从头再来</button>
+    <span class="meter" id="meter"></span>
+  </div>
+
+  <p class="moral" id="moral" aria-live="polite"></p>
+
+  <p class="read-on">读于 2026-11-12 21:36（夜读），2026-12-02 做的，动手前回原章核过。清单照书里的次序：秃鹰、群蛇、蜘蛛、苍蝇、白蚁、木蛀虫、老鼠。赶走一种，下一种就来，而且一种比一种多（多出来的数是我定的，书只说「强大起来」「黑压压地繁殖」）。老鼠赶不绝：每赶一次，幸存者几个星期就繁衍出更多、更强健的后代，赶三次以后按钮才变成「一场极端的大屠杀」。之后城里只有人，书库中间那格书架亮着，上面是布封和林内。然后「又过了一年」：每年从书库的柱头或水道上跳出一只，照书里的次序（人面狮、狮身鹰、羊身蛇尾狮、龙、鹿羊、鸟身女妖、九头蛇、马身独角兽、以眼杀人的怪蛇），第二年钻到一个睡着的人床头。它们没有一只在清单上，「赶走」也碰不到它们。每年跳出一只、跳到哪张床，是我的安排；书里是一起蠢蠢欲动的。文字是我的转述，不是原文。</p>
+
+  <nav class="cities"><a href="./baucis.html">← 宝琪</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const GROUND = 560, SEWER = 620, VAULT = 690, FLOOR = 950;
+  // the list, in the book's order; each one more than the last
+  const LIST = [
+    { k: 'vulture', name: '秃鹰', n: 6, zone: 'sky' },
+    { k: 'snake', name: '群蛇', n: 10, zone: 'ground' },
+    { k: 'spider', name: '蜘蛛', n: 16, zone: 'walls' },
+    { k: 'fly', name: '苍蝇', n: 40, zone: 'air' },
+    { k: 'termite', name: '白蚁', n: 48, zone: 'beams' },
+    { k: 'borer', name: '木蛀虫', n: 60, zone: 'beams' },
+    { k: 'rat', name: '老鼠', n: 72, zone: 'sewer' },
+  ];
+  const RAT_TRIES = 3;
+  const RAT_GROWTH = 1.5;
+  // what comes up from the vault afterwards, in the book's order; none of them is on the list
+  const BEASTS = ['人面狮', '狮身鹰', '羊身蛇尾狮', '龙', '鹿羊', '鸟身女妖', '九头蛇', '马身独角兽', '以眼杀人的怪蛇'];
+  const HOUSES = BEASTS.map((_, i) => 130 + i * 167);
+  const COLUMNS = [230, 560, 1040, 1370];
+  const SOURCE = BEASTS.map((_, i) => i % 2 ? { from: 'water', x: 180 + i * 150, y: FLOOR - 10 } : { from: 'column', x: COLUMNS[(i / 2) % 4], y: VAULT + 110 });
+
+  let cur, count, ratTries, done, years, crossed;
+  function reset(){ cur = 0; count = LIST[0].n; ratTries = 0; done = false; years = 0; crossed = []; }
+
+  const posT = t => reduce ? 0 : t;
+  const enemy = () => done ? null : LIST[cur];
+  const beastsOut = () => Math.min(years, BEASTS.length);
+
+  // ---------------- drawing ----------------
+  function draw(ctx, t){
+    const g = ctx.createLinearGradient(0, 0, 0, GROUND); g.addColorStop(0, C.sky); g.addColorStop(1, C.skyHi);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
+    ctx.fillStyle = C.sky; ctx.fillRect(0, GROUND, W, H - GROUND);
+    drawCity(ctx);
+    drawUnder(ctx);
+    drawList(ctx);
+    const e = enemy(); if (e) drawEnemy(ctx, e, count, t);
+    drawBeasts(ctx, t);
+  }
+
+  function drawCity(ctx){
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
+    const r = SC.rng(54);
+    for (const x of HOUSES){
+      const w = 130, h = 150 + r() * 90, top = GROUND - h;
+      ctx.fillStyle = C.rule; ctx.strokeStyle = C.dim; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.rect(x - w / 2, top, w, h); ctx.moveTo(x - w / 2 - 10, top); ctx.lineTo(x, top - 46); ctx.lineTo(x + w / 2 + 10, top);
+      ctx.globalAlpha = .85; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      // a bed and a sleeper
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x - 48, GROUND - 22); ctx.lineTo(x + 48, GROUND - 22); ctx.moveTo(x - 48, GROUND - 40); ctx.lineTo(x - 48, GROUND); ctx.moveTo(x + 48, GROUND - 30); ctx.lineTo(x + 48, GROUND); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - 34, GROUND - 32, 8, 0, 6.29); ctx.moveTo(x - 24, GROUND - 30); ctx.lineTo(x + 40, GROUND - 30); ctx.stroke();
+    }
+  }
+
+  function drawUnder(ctx){
+    // the sewer
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+    ctx.beginPath(); ctx.moveTo(0, SEWER - 25); ctx.lineTo(W, SEWER - 25); ctx.moveTo(0, SEWER + 25); ctx.lineTo(W, SEWER + 25); ctx.stroke(); ctx.setLineDash([]);
+    // the vault: columns with capitals, a water channel, shelves of old books
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(60, VAULT); ctx.lineTo(W - 60, VAULT); ctx.stroke();
+    for (const x of COLUMNS){
+      ctx.beginPath(); ctx.rect(x - 14, VAULT + 30, 28, FLOOR - VAULT - 40); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 30, VAULT + 30); ctx.quadraticCurveTo(x, VAULT, x + 30, VAULT + 30); ctx.closePath(); ctx.stroke();
+    }
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 2; ctx.globalAlpha = .6;
+    ctx.beginPath(); for (let x = 60; x <= W - 60; x += 40){ ctx.moveTo(x, FLOOR); ctx.quadraticCurveTo(x + 10, FLOOR - 6, x + 20, FLOOR); } ctx.stroke(); ctx.globalAlpha = 1;
+    const r = SC.rng(7);
+    for (const sx of [395, 1205]) shelf(ctx, sx, C.dim, .5, r);   // one between each pair of columns; the middle one is below
+    // the one cell that lights up once the city belongs to people
+    const lit = done;
+    ctx.save();
+    if (lit){ ctx.fillStyle = C.lamp; ctx.globalAlpha = .18; ctx.fillRect(690, VAULT + 60, 220, 170); ctx.globalAlpha = 1; }
+    shelf(ctx, 800, lit ? C.lamp : C.dim, lit ? 1 : .5, SC.rng(8));
+    if (lit){
+      ctx.fillStyle = C.lamp; ctx.font = '400 24px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('布封', 760, VAULT + 80); ctx.fillText('林内', 840, VAULT + 80);
+    }
+    ctx.restore();
+  }
+
+  function shelf(ctx, x, color, a, r){
+    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.globalAlpha = a;
+    ctx.beginPath();
+    for (let row = 0; row < 3; row++){
+      const y = VAULT + 110 + row * 50;
+      ctx.moveTo(x - 90, y); ctx.lineTo(x + 90, y);
+      for (let b = 0; b < 9; b++){ const bx = x - 84 + b * 19, bh = 28 + r() * 14; ctx.moveTo(bx, y); ctx.lineTo(bx, y - bh); }
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  function drawList(ctx){
+    ctx.save();
+    ctx.font = '400 26px ' + C.display; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    LIST.forEach((e, i) => {
+      const y = 46 + i * 36, x = 40, gone = crossed.includes(e.k);
+      ctx.fillStyle = gone ? C.dim : i === cur && !done ? C.lamp : C.ink;
+      ctx.fillText(e.name, x, y);
+      if (gone){ ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + e.name.length * 26 + 4, y); ctx.stroke(); }
+    });
+    ctx.restore();
+  }
+
+  function zoneAt(zone, i, r, t){
+    const T = posT(t);
+    switch (zone){
+      case 'sky': { const a = i / 6 * 6.283 + T * .4; return [800 + Math.cos(a) * 420 + (r() - .5) * 60, 150 + Math.sin(a) * 60]; }
+      case 'ground': return [80 + r() * (W - 160) + Math.sin(T + i) * 8, GROUND - 6];
+      case 'walls': { const h = HOUSES[i % HOUSES.length]; return [h - 60 + r() * 120, GROUND - 60 - r() * 120]; }
+      case 'air': return [100 + r() * (W - 200) + Math.sin(T * 3 + i) * 12, 260 + r() * 260 + Math.cos(T * 2.6 + i) * 10];
+      case 'beams': { const h = HOUSES[i % HOUSES.length]; return [h - 60 + r() * 120, GROUND - 150 - r() * 60]; }
+      case 'sewer': return [40 + r() * (W - 80) + Math.sin(T * 2 + i) * 10, SEWER + (r() - .5) * 30];
+    }
+  }
+
+  function drawEnemy(ctx, e, n, t){
+    const r = SC.rng(1000 + cur * 31 + ratTries);
+    ctx.save(); ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = 2; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < n; i++){
+      const [x, y] = zoneAt(e.zone, i, r, t);
+      if (e.k === 'vulture'){ ctx.moveTo(x - 26, y - 8); ctx.lineTo(x, y + 4); ctx.lineTo(x + 26, y - 8); }
+      else if (e.k === 'snake'){ ctx.moveTo(x - 24, y); ctx.quadraticCurveTo(x - 12, y - 10, x, y); ctx.quadraticCurveTo(x + 12, y + 10, x + 24, y); }
+      else if (e.k === 'spider'){ ctx.moveTo(x + 5, y); ctx.arc(x, y, 5, 0, 6.29); for (let k = -1; k <= 1; k++){ ctx.moveTo(x - 4, y + k * 3); ctx.lineTo(x - 13, y + k * 7); ctx.moveTo(x + 4, y + k * 3); ctx.lineTo(x + 13, y + k * 7); } }
+      else if (e.k === 'fly'){ ctx.moveTo(x + 3, y); ctx.arc(x, y, 3, 0, 6.29); ctx.moveTo(x, y); ctx.lineTo(x - 6, y - 6); ctx.moveTo(x, y); ctx.lineTo(x + 6, y - 6); }
+      else if (e.k === 'rat'){ ctx.moveTo(x + 12, y); ctx.ellipse(x, y, 12, 6, 0, 0, 6.29); ctx.moveTo(x - 12, y); ctx.quadraticCurveTo(x - 22, y - 8, x - 30, y + 2); }
+      else { ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); }
+    }
+    ctx.stroke(); ctx.restore();
+  }
+
+  function drawBeasts(ctx, t){
+    const out = beastsOut();
+    ctx.save(); ctx.font = '400 22px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < out; i++){
+      const atBed = i < years - 1;           // the year it comes out it is at its column or channel; after that, at a bedside
+      const x = atBed ? HOUSES[i] - 34 : SOURCE[i].x, y = atBed ? GROUND - 72 : SOURCE[i].y - 30;
+      const bob = reduce ? 0 : Math.sin(posT(t) * 2 + i) * 3;
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 3;
+      sigil(ctx, x, y + bob, i);
+      ctx.fillStyle = C.lamp; ctx.fillText(BEASTS[i], x, y + bob - 40);
+      if (!atBed){ ctx.setLineDash([6, 8]); ctx.lineWidth = 1.5; ctx.globalAlpha = .6; ctx.beginPath(); ctx.moveTo(x, y - 54); ctx.lineTo(HOUSES[i] - 34, GROUND - 40); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
+    }
+    ctx.restore();
+  }
+
+  // a small shape of its own for each one; none of them looks like anything on the list
+  function sigil(ctx, x, y, i){
+    const r = SC.rng(500 + i), n = 5 + i % 4;
+    ctx.beginPath();
+    for (let k = 0; k <= n; k++){ const a = k / n * 6.283, rr = 14 + r() * 12; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.closePath(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x - 6, y - 4, 2.5, 0, 6.29); ctx.arc(x + 6, y - 4, 2.5, 0, 6.29); ctx.fillStyle = C.lamp; ctx.fill();
+  }
+
+  // ---------------- what happens ----------------
+  function drive(){
+    if (done){ caption('清单上的都赶完了。书库里那些不在清单上。'); ui(); return; }
+    const e = LIST[cur];
+    if (e.k === 'rat' && ratTries < RAT_TRIES){
+      ratTries += 1;
+      count = Math.round(count * RAT_GROWTH);
+      caption('杀不尽。幸存者繁衍出更强健的后代，不怕捕鼠器，不怕毒药，几个星期就塞满了地下阴沟。');
+    } else if (e.k === 'rat'){
+      crossed.push(e.k); done = true; count = 0;
+      caption('一场极端的大屠杀。城市埋葬了最后一批带着跳蚤和细菌的老鼠腐尸。');
+    } else {
+      crossed.push(e.k); cur += 1; count = LIST[cur].n;
+      caption(e.name + '赶走了。' + LIST[cur].name + '强大起来。');
+    }
+    ui(); st.redraw();
+  }
+
+  function year(){
+    if (!done) return;
+    years += 1;
+    const i = beastsOut() - 1;
+    if (years <= BEASTS.length) caption((SOURCE[i].from === 'column' ? '书库的柱头上' : '书库的水道里') + '跳出来一只：' + BEASTS[i] + '。');
+    else caption('它们在城里称王称霸。居民还相信，被遗忘的动物醒过来是遥远的假想。');
+    ui(); st.redraw();
+  }
+
+  // ---------------- page ----------------
+  function caption(s){ document.getElementById('caption').textContent = s; }
+  function ui(){
+    const go = document.getElementById('go');
+    const e = enemy();
+    go.textContent = !e ? '赶走它们' : e.k === 'rat' && ratTries >= RAT_TRIES ? '一场极端的大屠杀' : '赶走' + e.name;
+    document.getElementById('year').hidden = !done;
+    const out = beastsOut(), atBeds = Math.max(0, Math.min(years - 1, BEASTS.length));
+    document.getElementById('meter').textContent = done
+      ? '清单上剩 0 种 · 城里活着的只有人 · 第 ' + years + ' 年 · 书库里出来的 ' + out + ' · 在床头的 ' + atBeds + ' · 能赶走的 0'
+      : '清单上剩 ' + (LIST.length - crossed.length) + ' 种 · 眼前的' + e.name + ' ' + count;
+    document.getElementById('moral').textContent = !done
+      ? '那些同城市不可调和的物种，都应该被打败，被消灭。'
+      : out === 0 ? '特奥朵拉成了只属于人类的城。再也没有活着的物种能对此提出疑问。为了记住曾经有过的动物，图书馆里收着布封和林内。'
+      : '至少特奥朵拉的居民相信，被遗忘多年的动物再度苏醒，是实在遥远的假想。';
+  }
+
+  document.getElementById('go').addEventListener('click', drive);
+  document.getElementById('year').addEventListener('click', year);
+  document.getElementById('again').addEventListener('click', () => { reset(); caption('数百年前。天上是秃鹰。'); ui(); st.redraw(); });
+
+  reset();
+  const canvas = document.getElementById('c');
+  const st = SC.stage(canvas, W, H, draw);
+  caption('数百年前。天上是秃鹰。'); ui();
+})();
+</script>
+</body>
+</html>
