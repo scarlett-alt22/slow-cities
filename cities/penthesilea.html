@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>潘特熙莱雅 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">连绵的城市 · 之五 · 读到的第 53 座</p>
+    <h1>潘特熙莱雅</h1>
+    <p class="lede">你会以为，尘土飞扬的平原上远远会看见一堵城墙拔地而起，城门边的收税官斜眼看着你的行囊；穿过拱形的门洞，你就到了城里。潘特熙莱雅不是这样。你走了好几个小时，还弄不清自己是在城里还是城外。它像一个没有堤岸的湖，淹没在沼泽地里，稀汤一样摊在平原上。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一条横着的路，一个走路的人站在左边。路两边一段一段地换：木板钉的围墙和铁皮小屋，背靠背站在草原上的暗色房子，高高低低像缺齿梳子的门面，工场和仓库，墓地，有摩天轮的游艺场，屠宰场，挤满小铺子的巷子，荒野。地平线右边有一丛阴影，左边身后有几个尖顶，怎么走它们都在原来的地方。每一段都有一个路人可以问路。没有城墙，没有城门"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="walk" type="button">往前走</button>
+    <button id="ask" type="button">问路</button>
+    <button id="leave" type="button">该离开了</button>
+    <button id="again" type="button">从头再来</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-12 20:43（心跳读的），12-03 凌晨做的，动手前回原章核过一遍。路上那几种地方都是书里那一段写到的，开头照书里的次序走一遍，巷子走到头一定是荒野，这两条照书；之后哪段接哪段是一串固定的随机数排的，书里只说「从一个郊区走到另一个郊区」。问路的几问几答照书里的次序，地平线上的阴影和身后的尖顶也是书里指的；该离开以后再问路，我让他们只做那个说不清的手势，书里只写了「你又打听出城的路」，没写人家怎么答。入夜以后窗口的灯一段密一段疏，是书里那句「时而密集，时而稀疏」。画面上的字和地名下面那行小字是我的转述；走多远都不会出现城墙、城门或者「市中心」，测试查的就是这个，还有那丛阴影永远不会近一步。</p>
+
+  <nav class="cities"><a href="./theodora.html">← 特奥朵拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: a street that never stops being outskirts. Every stretch is one of the kinds of place
+  // the chapter lists; none of them is a wall, a gate or a centre, and the shadow on the horizon that
+  // someone calls "the city" stays exactly where it is however far you walk.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const G = 760;          // the ground line
+  const HZ = 560;         // the horizon
+  const WALKER_X = 300;   // you, always here on screen
+  const SHADOW = { x: 1290, w: 230, h: 46 };   // "地平线上的一丛阴影"
+  const SPIRES = [70, 104, 140];                // "你身后的一些尖顶", on the left, behind you
+
+  // The kinds of place, in the order the chapter names them.
+  const KINDS = [
+    { k: 'board',    name: '木板钉的围墙和铁皮小屋', cap: '木板钉的围墙，铁皮小屋。' },
+    { k: 'blocks',   name: '背靠背的暗色房子',       cap: '色调暗淡的房子背靠背站在荒草地上。' },
+    { k: 'comb',     name: '高高低低的门面',         cap: '路两边一丛高高低低的门面，像一把缺齿的梳子。再往前，该是市中心了吧。' },
+    { k: 'vague',    name: '说不清的地方',           cap: '可再往前，还是说不清是什么的地方。' },
+    { k: 'works',    name: '工场和仓库',             cap: '一片工场和仓库。' },
+    { k: 'graves',   name: '墓地',                   cap: '一片墓地。' },
+    { k: 'fair',     name: '有摩天轮的游艺场',       cap: '有摩天轮的游艺场。' },
+    { k: 'abattoir', name: '屠宰场',                 cap: '屠宰场。' },
+    { k: 'lane',     name: '挤满小铺子的巷子',       cap: '一条挤满小铺子的巷子。' },
+    { k: 'waste',    name: '荒野',                   cap: '巷子尽头，是一片片不毛的荒野。' }
+  ];
+  const LANE = 8, WASTE = 9;
+
+  // Which kind of place stretch i is. The first ten follow the chapter; after that a fixed random
+  // sequence, never the same kind twice running, and a lane always runs out into waste ground.
+  const kindCache = [];
+  function kindAt(i){
+    if (i < KINDS.length) return i;
+    if (kindCache[i] != null) return kindCache[i];
+    const prev = kindAt(i - 1);
+    let kk;
+    if (prev === LANE) kk = WASTE;
+    else { const r = SC.rng(9100 + i * 31); do { kk = Math.floor(r() * KINDS.length); } while (kk === prev); }
+    return (kindCache[i] = kk);
+  }
+
+  // Questions and answers, in the chapter's order.
+  const ASKS = [
+    { q: '去潘特熙莱雅怎么走？', a: '他做了个动作：你弄不明白他是说「就在那边」，还是「就在这里」，还是「在相反的方向」。', arm: 'vague' },
+    { q: '城市在哪里？',         a: '「我们每天早上来这里工作。」', arm: 'none' },
+    { q: '城市在哪里？',         a: '另一个说：「我们每天回这里睡觉。」', arm: 'none' },
+    { q: '可是城市在哪里？',     a: '「应该是在那里。」他抬手指着地平线上的一丛阴影。', arm: 'ahead' },
+    { q: '可是城市在哪里？',     a: '另一个指着你身后的几个尖顶。', arm: 'behind' },
+    { q: '那么，是我走过了城市而毫无觉察？', a: '「不是，你再往前走走看。」', arm: 'ahead' }
+  ];
+  const LEAVING_ASK = { q: '出城怎么走？', a: '他又做了那个动作：那边，这里，还是相反的方向。', arm: 'vague' };
+
+  let seg, from, moveAt, asks, lastAsk, leaving, leftAt;
+  function reset(){ seg = 0; from = 0; moveAt = -1; asks = 0; lastAsk = null; leaving = false; leftAt = -1; }
+  reset();
+
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+  const WALK_S = 1.1;
+  // Where the camera is, in stretches. Reduced motion jumps.
+  function pos(t){
+    if (moveAt < 0 || (st && st.reduce)) return seg;
+    const u = Math.min(1, Math.max(0, (t - moveAt) / WALK_S));
+    if (u >= 1) return seg;
+    const e = u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    return from + (seg - from) * e;
+  }
+  // Night only after you decide to leave; window lights then come dense in one stretch, sparse in the next.
+  const night = () => leaving;
+  const dense = i => SC.rng(7700 + i * 13)() < .5;
+
+  // ---------- one stretch of street, drawn in its own coordinates (0..W) ----------
+  function windows(ctx, i, rects){
+    const r = SC.rng(5300 + i * 17), p = dense(i) ? .85 : .12;
+    rects.forEach(w => { const on = night() && r() < p; ctx.fillStyle = on ? C.lamp : C.sky; ctx.fillRect(w[0], w[1], w[2], w[3]); });
+  }
+  function house(ctx, x, w, h, fill){ ctx.fillStyle = fill; ctx.fillRect(x, G - h, w, h); }
+
+  const DRAW = {
+    board(ctx, i, r){
+      ctx.fillStyle = C.rule;
+      for (let x = 40; x < W - 40; x += 520){
+        for (let p = 0; p < 18; p++) ctx.fillRect(x + p * 14, G - 70 - (p % 3) * 4, 11, 70 + (p % 3) * 4);   // planks
+      }
+      const win = [];
+      [330, 860, 1360].forEach(x => {
+        ctx.fillStyle = C.dim; ctx.fillRect(x, G - 90, 120, 90);
+        ctx.strokeStyle = C.sky; ctx.lineWidth = 2;
+        for (let s = 8; s < 120; s += 12){ ctx.beginPath(); ctx.moveTo(x + s, G - 90); ctx.lineTo(x + s, G); ctx.stroke(); }  // corrugated tin
+        win.push([x + 44, G - 66, 26, 20]);
+      });
+      windows(ctx, i, win);
+    },
+    blocks(ctx, i, r){
+      const win = [];
+      for (let x = 80; x < W - 160; x += 300){
+        const h1 = 150 + r() * 60, h2 = 150 + r() * 60;
+        house(ctx, x, 110, h1, C.rule); house(ctx, x + 110, 110, h2, C.rule);            // back to back
+        for (let y = G - h1 + 20; y < G - 30; y += 44) win.push([x + 20, y, 18, 18], [x + 66, y, 18, 18]);
+        for (let y = G - h2 + 20; y < G - 30; y += 44) win.push([x + 130, y, 18, 18], [x + 176, y, 18, 18]);
+      }
+      windows(ctx, i, win);
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 2;
+      for (let x = 20; x < W; x += 37){ ctx.beginPath(); ctx.moveTo(x, G + 4); ctx.lineTo(x + 6, G - 12); ctx.stroke(); }   // grass
+    },
+    comb(ctx, i, r){
+      const win = [];
+      for (let x = 30; x < W - 60; x += 78){
+        if (r() < .22) continue;                                                           // a missing tooth
+        const h = 120 + r() * 200;
+        house(ctx, x, 66, h, C.rule);
+        for (let y = G - h + 18; y < G - 40; y += 40) win.push([x + 22, y, 22, 16]);
+      }
+      windows(ctx, i, win);
+    },
+    vague(ctx, i, r){
+      ctx.fillStyle = C.rule;
+      for (let n = 0; n < 7; n++){ const x = 60 + r() * (W - 160); ctx.fillRect(x, G - 30 - r() * 40, 8 + r() * 30, 70); }   // posts, a heap, something
+      ctx.beginPath(); ctx.moveTo(900, G); ctx.lineTo(980, G - 40); ctx.lineTo(1080, G); ctx.closePath(); ctx.fill();
+    },
+    works(ctx, i, r){
+      const win = [];
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(120, G - 170, 560, 170);
+      for (let x = 120; x < 680; x += 80){ ctx.beginPath(); ctx.moveTo(x, G - 170); ctx.lineTo(x + 80, G - 210); ctx.lineTo(x + 80, G - 170); ctx.closePath(); ctx.fill(); }  // saw-tooth roof
+      ctx.fillRect(600, G - 330, 30, 160);                                                 // chimney
+      for (let x = 150; x < 660; x += 70) win.push([x, G - 120, 40, 26]);
+      [[860, 220, 130], [1120, 180, 160], [1340, 200, 110]].forEach(([x, w, h]) => {      // warehouses
+        house(ctx, x, w, h, C.dim); ctx.fillStyle = C.sky; ctx.fillRect(x + w / 2 - 30, G - 70, 60, 70);
+      });
+      windows(ctx, i, win);
+    },
+    graves(ctx, i, r){
+      ctx.fillStyle = C.dim;
+      for (let n = 0; n < 34; n++){
+        const x = 60 + (n % 17) * 88 + r() * 20, y = G - (n < 17 ? 0 : 24);
+        if (r() < .5){ ctx.fillRect(x, y - 34, 6, 34); ctx.fillRect(x - 9, y - 26, 24, 6); }
+        else { ctx.beginPath(); ctx.moveTo(x - 10, y); ctx.lineTo(x - 10, y - 24); ctx.arc(x, y - 24, 10, Math.PI, 0); ctx.lineTo(x + 10, y); ctx.closePath(); ctx.fill(); }
+      }
+    },
+    fair(ctx, i, r, t){
+      const cx = 980, cy = G - 230, R = 200, a0 = (st && st.reduce) ? 0 : t * .25;
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.29); ctx.stroke();
+      for (let s = 0; s < 12; s++){
+        const a = a0 + s * Math.PI / 6;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+        ctx.fillStyle = night() ? C.lamp : C.rule; ctx.fillRect(cx + Math.cos(a) * R - 12, cy + Math.sin(a) * R, 24, 18);   // cars
+      }
+      ctx.beginPath(); ctx.moveTo(cx - 120, G); ctx.lineTo(cx, cy); ctx.lineTo(cx + 120, G); ctx.stroke();
+      ctx.fillStyle = C.rule;                                                              // a tent
+      ctx.beginPath(); ctx.moveTo(300, G); ctx.lineTo(300, G - 90); ctx.lineTo(400, G - 160); ctx.lineTo(500, G - 90); ctx.lineTo(500, G); ctx.closePath(); ctx.fill();
+    },
+    abattoir(ctx, i, r){
+      const win = [];
+      house(ctx, 200, 900, 130, C.rule);
+      ctx.fillStyle = C.rule; ctx.beginPath(); ctx.moveTo(190, G - 130); ctx.lineTo(650, G - 175); ctx.lineTo(1110, G - 130); ctx.closePath(); ctx.fill();
+      for (let x = 240; x < 1080; x += 90) win.push([x, G - 100, 30, 16]);
+      windows(ctx, i, win);
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 3;                                          // pens
+      for (let x = 1160; x < 1520; x += 40){ ctx.beginPath(); ctx.moveTo(x, G); ctx.lineTo(x, G - 44); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(1160, G - 22); ctx.lineTo(1520, G - 22); ctx.moveTo(1160, G - 40); ctx.lineTo(1520, G - 40); ctx.stroke();
+    },
+    lane(ctx, i, r){
+      const win = [];
+      for (let x = 20; x < W - 40; x += 64){
+        const h = 150 + r() * 70;
+        house(ctx, x, 60, h, r() < .5 ? C.rule : C.dim);
+        ctx.fillStyle = C.chalk; ctx.fillRect(x - 2, G - 90, 64, 8);                       // awnings
+        win.push([x + 18, G - 70, 24, 40], [x + 18, G - h + 20, 24, 18]);
+      }
+      windows(ctx, i, win);
+    },
+    waste(ctx, i, r){
+      ctx.fillStyle = C.rule;
+      for (let n = 0; n < 12; n++){ const x = r() * W; ctx.beginPath(); ctx.ellipse(x, G - 4, 10 + r() * 24, 6 + r() * 8, 0, Math.PI, 0); ctx.fill(); }
+      ctx.strokeStyle = C.rule; ctx.lineWidth = 2;
+      for (let n = 0; n < 20; n++){ const x = r() * W; ctx.beginPath(); ctx.moveTo(x, G); ctx.lineTo(x - 5, G - 14); ctx.moveTo(x, G); ctx.lineTo(x + 5, G - 12); ctx.stroke(); }
+    }
+  };
+
+  // A passer-by in every stretch, standing a little ahead of you when you arrive.
+  const PASSER_X = 640;
+  function passer(ctx, x, here, t){
+    SC.figure(ctx, C.ink, x, G + 60, 1.6, 0);
+    if (!here || !lastAsk) return;
+    const sx = x, sy = G + 60 - 1.6 * 26;
+    ctx.strokeStyle = C.lamp; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy);
+    const arm = lastAsk.arm;
+    if (arm === 'ahead')  ctx.lineTo(sx + 70, sy - 40);
+    if (arm === 'behind') ctx.lineTo(sx - 70, sy - 40);
+    if (arm === 'vague'){ const w = (st && st.reduce) ? 0 : Math.sin(t * 4) * .9; ctx.lineTo(sx + Math.sin(w) * 60, sy - Math.cos(w) * 60); }
+    if (arm !== 'none') ctx.stroke();
+  }
+
+  function stretch(ctx, i, dx, t){
+    ctx.save(); ctx.translate(dx, 0);
+    const kk = kindAt(i);
+    DRAW[KINDS[kk].k](ctx, i, SC.rng(1000 + i * 7), t);
+    ctx.font = '400 24px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    ctx.fillStyle = C.dim; ctx.fillText(KINDS[kk].name, W / 2, G + 14);
+    passer(ctx, PASSER_X, i === seg && moveAt >= 0 ? pos(t) === seg : i === seg, t);
+    ctx.restore();
+  }
+
+  function sky(ctx){
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    if (night()){ g.addColorStop(0, '#0a0e1c'); g.addColorStop(1, C.sky); }
+    else { g.addColorStop(0, C.sky); g.addColorStop(1, C.skyHi); }
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    // the plain, flat to the horizon
+    ctx.fillStyle = C.rule; ctx.globalAlpha = .45; ctx.fillRect(0, HZ, W, G - HZ); ctx.globalAlpha = 1;
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, HZ); ctx.lineTo(W, HZ); ctx.stroke();
+    // far off, the same wherever you are: a shadow ahead, spires behind
+    ctx.fillStyle = C.dim; ctx.globalAlpha = .55;
+    ctx.beginPath(); ctx.ellipse(SHADOW.x, HZ, SHADOW.w / 2, SHADOW.h, 0, Math.PI, 0); ctx.fill();
+    SPIRES.forEach((x, k) => { ctx.beginPath(); ctx.moveTo(x - 9, HZ); ctx.lineTo(x, HZ - 70 - k * 14); ctx.lineTo(x + 9, HZ); ctx.closePath(); ctx.fill(); });
+    ctx.globalAlpha = 1;
+  }
+
+  function ground(ctx){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, G, W, H - G);
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, G); ctx.lineTo(W, G); ctx.stroke();
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    const p = pos(t);
+    sky(ctx);
+    const i0 = Math.floor(p);
+    ground(ctx);
+    for (let i = Math.max(0, i0 - 1); i <= i0 + 1; i++) stretch(ctx, i, (i - p) * W, t);
+    // you
+    const bob = (st && st.reduce) || moveAt < 0 || p === seg ? 0 : Math.sin(t * 9) * 4;
+    SC.figure(ctx, C.lamp, WALKER_X, G + 60 + bob, 1.8, 0);
+  }
+
+  // ---------- page ----------
+  function ui(){
+    const cap = document.getElementById('caption');
+    if (lastAsk) cap.textContent = '你问：「' + lastAsk.q + '」' + lastAsk.a;
+    else if (leaving && seg === leftAt) cap.textContent = '终于到了该离开的时候。你又打听出城的路。入夜了。';
+    else cap.textContent = KINDS[kindAt(seg)].cap;
+    const walked = seg, out = leaving ? seg - leftAt : 0;
+    document.getElementById('meter').textContent = '走过 ' + walked + ' 段' + (leaving ? ' · 往城外走了 ' + out + ' 段' : '');
+    document.getElementById('moral').textContent = !leaving
+      ? (seg === 0 ? '城墙没有，城门没有。你走了好几个小时，还弄不清自己在城里还是城外。' : '从一个郊区走到另一个郊区。')
+      : (out < 3 ? '窗口的灯光，时而密集，时而稀疏。'
+                 : '你已经不去想城在哪里了。现在盘算的是更叫人头疼的事：潘特熙莱雅的外面，还有外面吗？');
+    document.getElementById('ask').textContent = leaving ? '打听出城的路' : '问路';
+    document.getElementById('leave').disabled = leaving;
+  }
+
+  function walk(){
+    from = pos(clock()); seg += 1; moveAt = clock(); lastAsk = null;
+    ui(); st.redraw();
+  }
+  function ask(){
+    lastAsk = leaving ? LEAVING_ASK : ASKS[asks % ASKS.length];
+    if (!leaving) asks += 1;
+    ui(); st.redraw();
+  }
+  function leave(){
+    if (leaving) return;
+    leaving = true; leftAt = seg; lastAsk = null;
+    ui(); st.redraw();
+  }
+
+  st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  document.getElementById('walk').addEventListener('click', walk);
+  document.getElementById('ask').addEventListener('click', ask);
+  document.getElementById('leave').addEventListener('click', leave);
+  document.getElementById('again').addEventListener('click', () => { reset(); ui(); st.redraw(); });
+  window.__pen = { kindAt, KINDS, get seg(){ return seg; }, get leaving(){ return leaving; } };
+})();
+</script>
+</body>
+</html>
