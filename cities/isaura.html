@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>伊萨乌拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">轻盈的城市 · 之一 · 读到的第 10 座</p>
+    <h1>伊萨乌拉</h1>
+    <p class="lede">千井之城。据说它建在一个很深的地下湖上：在城里随便哪儿往下挖一个竖洞，都能提上水来。城的绿边就是那片看不见的湖的岸线；看不见的风景，决定着看得见的风景。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一个剖面：上面是地面和天，下面是深色的岩层。地面有两段是绿的，中间和两头是干土。点地面任何地方都会往下挖一口竖井：在绿的下面挖，水会顺着井升上来，井口立起一样把水往上送的东西；在干土下面挖，挖多深都是干的。岩层下面的湖始终画不出来。地面上站着几个居民，有的低头看脚下，有的抬头看井上的东西"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="dig" type="button">随便挖一口</button>
+    <button id="again" type="button">从头再来</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-04 07:29（夜读那一夜读的），12-04 凌晨做的，动手前回原章核过一遍。点地面就挖一口井；绿边底下有水、绿边外面没有、湖本身从来不画出来，这三条照书。井口立起来的东西照书里那一串的次序轮着来：水桶、辘轳、水车的绞盘、压水泵的手柄、风车、钻机的塔架、屋顶的高脚水池、高架渠的拱架、水管、风向标；它们身上的水滴都往上走，是书里「一切都向上运动」。两种信神的人是书里的，谁站在哪、低头看的人目光停在地面上，是我的画法。十样东西都立起来以后那两句话，是这一章后面可汗和马可的对话，我转述的，原书在那一章里并没有把它跟伊萨乌拉连在一起。</p>
+
+  <nav class="cities"><a href="./penthesilea.html">← 潘特熙莱雅</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: a cross-section. The lake under the rock is never drawn. You only learn where it is
+  // from the green on the surface, which follows its shore exactly, and from the wells: dig inside the
+  // green and water comes up; dig outside and it stays dry however deep you go.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const GREEN = '#56734a', DUST = '#6b5a44', WATER = '#86b6d2', ROCK = '#1b1d24', STRATA = '#262934';
+  const G = 470;                       // the surface
+  const LAKE = [[230, 690], [850, 1390]];   // where the lake is, under the rock. Used for the green and the wells; never drawn.
+  const LAKE_Y = G + 330;              // how deep the water is
+  const DRY_Y = G + 470;               // a dry shaft goes deeper than the lake, and still finds nothing
+  const SLOT = 40, X0 = 60, X1 = 1540;
+  const overLake = x => LAKE.some(([a, b]) => x >= a && x <= b);
+
+  // Everything that brings water up, in the order the chapter lists it.
+  const KINDS = ['水桶', '辘轳', '水车的绞盘', '压水泵', '风车', '钻机的塔架', '高脚水池', '高架渠的拱架', '水管', '风向标'];
+
+  // The people of Isaura. Odd ones keep the old religion (the gods are down in the black lake), even
+  // ones the other (the gods are in everything that rises out of the wells).
+  const PEOPLE = [300, 520, 640, 920, 1160, 1330].map((x, i) => ({ x, deep: i % 2 === 0 }));
+
+  let wells, wetCount, seenKinds, lastCap;
+  function reset(){ wells = []; wetCount = 0; seenKinds = new Set(); lastCap = 'start'; }
+  reset();
+
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+  const DIG_S = .7, RISE_S = 1.0;
+  const grow = (w, t) => (st && st.reduce) ? 1 : Math.min(1, Math.max(0, (t - w.at) / DIG_S));
+  const rise = (w, t) => (st && st.reduce) ? 1 : Math.min(1, Math.max(0, (t - w.at - DIG_S) / RISE_S));
+
+  function dig(x){
+    const sx = Math.round((x - X0) / SLOT) * SLOT + X0;
+    if (sx < X0 || sx > X1) return null;
+    if (wells.some(w => w.x === sx)) { lastCap = 'again'; return null; }
+    const wet = overLake(sx);
+    const w = { x: sx, wet, at: clock(), kind: wet ? wetCount % KINDS.length : -1 };
+    if (wet){ wetCount += 1; seenKinds.add(w.kind); }
+    wells.push(w);
+    lastCap = wet ? 'wet' : 'dry';
+    return w;
+  }
+
+  // ---------- drawing ----------
+  function ground(ctx){
+    const g = ctx.createLinearGradient(0, 0, 0, G);
+    g.addColorStop(0, C.sky); g.addColorStop(1, C.skyHi);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, G);
+    ctx.fillStyle = ROCK; ctx.fillRect(0, G, W, H - G);
+    ctx.strokeStyle = STRATA; ctx.lineWidth = 2;           // the calcareous sky over the lake: plain strata, the same everywhere
+    for (let y = G + 60; y < H; y += 70){ ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y + 8); ctx.stroke(); }
+    ctx.fillStyle = DUST; ctx.fillRect(0, G, W, 14);
+    ctx.fillStyle = GREEN; LAKE.forEach(([a, b]) => ctx.fillRect(a, G - 4, b - a, 18));   // the green edge = the shore
+  }
+
+  function houses(ctx){
+    const r = SC.rng(4400);
+    LAKE.forEach(([a, b]) => {
+      for (let x = a + 60; x < b - 90; x += 70 + r() * 30){
+        const h = 50 + r() * 70;
+        ctx.fillStyle = C.dim; ctx.globalAlpha = .55; ctx.fillRect(x, G - 4 - h, 44, h); ctx.globalAlpha = 1;
+      }
+    });
+  }
+
+  function shaft(ctx, w, t){
+    const depth = w.wet ? LAKE_Y : DRY_Y;
+    const bottom = G + (depth - G) * grow(w, t);
+    ctx.fillStyle = '#0c0d11'; ctx.fillRect(w.x - 5, G, 10, bottom - G);
+    ctx.strokeStyle = C.rule; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(w.x - 6, G); ctx.lineTo(w.x - 6, bottom); ctx.moveTo(w.x + 6, G); ctx.lineTo(w.x + 6, bottom); ctx.stroke();
+    if (w.wet && grow(w, t) >= 1){
+      const top = LAKE_Y - (LAKE_Y - G) * rise(w, t);
+      ctx.fillStyle = WATER; ctx.fillRect(w.x - 4, top, 8, LAKE_Y - top);
+    }
+  }
+
+  // Drops that climb a line from (x, y0) up to y1, forever. In reduced motion they sit still.
+  function drops(ctx, x, y0, y1, t, seed){
+    const n = 3, span = y0 - y1;
+    ctx.fillStyle = WATER;
+    for (let k = 0; k < n; k++){
+      const u = ((st && st.reduce) ? k / n : ((t * .45 + k / n + seed * .37) % 1));
+      ctx.fillRect(x - 3, y0 - span * u - 4, 6, 8);
+    }
+  }
+
+  const DRAW = [
+    function bucket(ctx, x, t, s){
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x - 30, G); ctx.lineTo(x - 30, G - 110); ctx.lineTo(x + 30, G - 110); ctx.lineTo(x + 30, G); ctx.stroke();
+      const u = (st && st.reduce) ? .5 : (t * .35 + s) % 1, by = G - 10 - 80 * u;
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, G - 110); ctx.lineTo(x, by); ctx.stroke();
+      ctx.fillStyle = C.lamp; ctx.fillRect(x - 10, by, 20, 18);
+      return G - 110;
+    },
+    function windlass(ctx, x, t, s){
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x - 34, G); ctx.lineTo(x - 34, G - 70); ctx.moveTo(x + 34, G); ctx.lineTo(x + 34, G - 70); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, G - 66, 14, 0, 6.29); ctx.stroke();
+      const a = (st && st.reduce) ? 0 : t * 2 + s * 6;
+      ctx.strokeStyle = C.lamp; ctx.beginPath(); ctx.moveTo(x + 34, G - 66); ctx.lineTo(x + 34 + Math.cos(a) * 22, G - 66 + Math.sin(a) * 22); ctx.stroke();
+      return G - 80;
+    },
+    function noria(ctx, x, t, s){
+      const R = 60, cy = G - R - 6, a0 = (st && st.reduce) ? 0 : t * .6 + s * 6;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, cy, R, 0, 6.29); ctx.stroke();
+      for (let k = 0; k < 8; k++){
+        const a = a0 + k * Math.PI / 4;
+        ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+        ctx.fillStyle = C.lamp; ctx.fillRect(x + Math.cos(a) * R - 6, cy + Math.sin(a) * R - 6, 12, 12);
+      }
+      return cy - R;
+    },
+    function pump(ctx, x, t, s){
+      ctx.fillStyle = C.chalk; ctx.fillRect(x - 8, G - 90, 16, 90); ctx.fillRect(x + 8, G - 78, 26, 8);
+      const a = (st && st.reduce) ? -.3 : -.3 + Math.sin(t * 3 + s * 6) * .3;
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(x, G - 90); ctx.lineTo(x - Math.cos(a) * 70, G - 90 + Math.sin(a) * 70); ctx.stroke();
+      return G - 90;
+    },
+    function windmill(ctx, x, t, s){
+      const top = G - 230;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 36, G); ctx.lineTo(x, top); ctx.lineTo(x + 36, G); ctx.stroke();
+      for (let y = G - 40; y > top + 20; y -= 40){ const hw = 36 * (y - top) / (G - top); ctx.beginPath(); ctx.moveTo(x - hw, y); ctx.lineTo(x + hw, y); ctx.stroke(); }
+      const a0 = (st && st.reduce) ? .4 : t * 1.4 + s * 6;
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 5;
+      for (let k = 0; k < 4; k++){ const a = a0 + k * Math.PI / 2; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + Math.cos(a) * 70, top + Math.sin(a) * 70); ctx.stroke(); }
+      return top;
+    },
+    function derrick(ctx, x, t, s){
+      const top = G - 260;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 44, G); ctx.lineTo(x - 6, top); ctx.lineTo(x + 6, top); ctx.lineTo(x + 44, G); ctx.stroke();
+      for (let y = G - 30, k = 0; y > top + 30; y -= 46, k++){
+        const hw = 6 + 38 * (y - top) / (G - top), hw2 = 6 + 38 * (y - 46 - top) / (G - top);
+        ctx.beginPath(); ctx.moveTo(x - hw, y); ctx.lineTo(x + hw2, y - 46); ctx.moveTo(x + hw, y); ctx.lineTo(x - hw2, y - 46); ctx.stroke();
+      }
+      ctx.fillStyle = C.lamp; ctx.fillRect(x - 10, top - 14, 20, 14);
+      return top;
+    },
+    function tank(ctx, x, t, s){
+      ctx.fillStyle = C.dim; ctx.fillRect(x - 50, G - 120, 100, 120);         // a house
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 30, G - 120); ctx.lineTo(x - 30, G - 190); ctx.moveTo(x + 30, G - 120); ctx.lineTo(x + 30, G - 190); ctx.stroke();  // stilts
+      ctx.strokeRect(x - 40, G - 236, 80, 46);
+      ctx.fillStyle = WATER; ctx.fillRect(x - 37, G - 222, 74, 30);
+      return G - 236;
+    },
+    function aqueduct(ctx, x, t, s){
+      const top = G - 160;
+      ctx.fillStyle = C.chalk; ctx.fillRect(x - 110, top, 220, 22);
+      ctx.fillStyle = WATER; ctx.fillRect(x - 106, top + 3, 212, 8);
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 6;
+      [-80, 0, 80].forEach(dx => { ctx.beginPath(); ctx.moveTo(x + dx - 34, G); ctx.lineTo(x + dx - 34, top + 60); ctx.arc(x + dx, top + 60, 34, Math.PI, 0); ctx.lineTo(x + dx + 34, G); ctx.stroke(); });
+      return top;
+    },
+    function pipe(ctx, x, t, s){
+      const top = G - 200;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 12;
+      ctx.beginPath(); ctx.moveTo(x, G); ctx.lineTo(x, top); ctx.lineTo(x + 40, top); ctx.stroke();
+      return top;
+    },
+    function vane(ctx, x, t, s){
+      const top = G - 300;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 30, G); ctx.lineTo(x, top + 30); ctx.lineTo(x + 30, G); ctx.moveTo(x, top + 30); ctx.lineTo(x, top); ctx.stroke();
+      for (let y = G - 50; y > top + 60; y -= 50){ const hw = 30 * (y - top - 30) / (G - top - 30); ctx.beginPath(); ctx.moveTo(x - hw, y); ctx.lineTo(x + hw, y); ctx.stroke(); }
+      const k = (st && st.reduce) ? 1 : Math.cos(t * .9 + s * 6);              // the arrow turning in the wind
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x - 36 * k, top); ctx.lineTo(x + 36 * k, top); ctx.lineTo(x + 24 * k, top - 10); ctx.stroke();
+      return top;
+    }
+  ];
+
+  function riser(ctx, w, t){
+    if (!w.wet || rise(w, t) < 1) return null;
+    const top = DRAW[w.kind](ctx, w.x, t, (w.x % 97) / 97);
+    drops(ctx, w.x, G - 6, top + 8, t, w.x);
+    return top;
+  }
+
+  // Where each person is looking. The old religion looks down; their gaze stops at the ground.
+  function gaze(p, tops){
+    const eye = [p.x, G - 4 - 1.5 * 38];
+    if (p.deep) return [eye, [p.x + 26, G]];
+    let best = null, bd = 420;
+    tops.forEach(r => { const d = Math.abs(r.x - p.x); if (d < bd){ bd = d; best = r; } });
+    return [eye, best ? [best.x, best.top] : [p.x + 40, G - 300]];
+  }
+
+  function people(ctx, tops){
+    PEOPLE.forEach(p => {
+      const [e, to] = gaze(p, tops);
+      ctx.save(); ctx.setLineDash([6, 8]); ctx.strokeStyle = p.deep ? C.chalk : C.lamp; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(e[0], e[1]); ctx.lineTo(to[0], to[1]); ctx.stroke(); ctx.restore();
+      SC.figure(ctx, C.ink, p.x, G - 4, 1.5, p.deep ? .18 : -.12);
+    });
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    ground(ctx);
+    houses(ctx);
+    wells.forEach(w => shaft(ctx, w, t));
+    const tops = [];
+    wells.forEach(w => { const top = riser(ctx, w, t); if (top != null) tops.push({ x: w.x, top }); });
+    people(ctx, tops);
+  }
+
+  // ---------- page ----------
+  function ui(){
+    const last = wells[wells.length - 1];
+    const cap = {
+      start: '点地面，往下挖一口井。',
+      again: '这里已经有一口井了。',
+      wet: last && last.wet ? '挖下去，水提上来了。井口立起了' + KINDS[last.kind] + '。' : '',
+      dry: '往下挖，挖得比别处都深，还是干的。这里在绿边外头。'
+    }[lastCap];
+    document.getElementById('caption').textContent = cap;
+    const wet = wells.filter(w => w.wet).length;
+    document.getElementById('meter').textContent = wells.length ? '挖了 ' + wells.length + ' 口 · 出水 ' + wet + ' · 干的 ' + (wells.length - wet) : '';
+    document.getElementById('moral').textContent =
+      seenKinds.size >= KINDS.length
+        ? '十样向上的东西你都见过了。可汗问：等我认得了所有的象征，帝国才算是我的吗？马可答：到那时，你自己也成了象征里的一个。'
+        : wells.some(w => !w.wet)
+          ? '绿边外面挖下去是干的：地上那一圈绿，描的就是地下湖的岸。'
+          : '看不见的风景，决定着看得见的风景；太阳底下动的一切，都是被封在白垩下面的水推着的。';
+  }
+
+  function tellOf(i){
+    const p = PEOPLE[i];
+    document.getElementById('caption').textContent = p.deep
+      ? '他说：神灵住在湖底，在给地下溪流供水的黑色湖泊深处。（他低着头，看见的只有脚下的土。）'
+      : '他说：神灵就在从井口升上来的东西里，在水桶、辘轳、泵的手柄、风车、高架渠，一直到风向标上。';
+  }
+
+  const cv = document.getElementById('c');
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    const pi = PEOPLE.findIndex(p => Math.abs(p.x - x) < 26 && y > G - 80 && y < G);
+    if (pi >= 0){ tellOf(pi); return; }
+    dig(x); ui(); st.redraw();
+  });
+  // "随便挖一口": the next empty slot from a fixed random order, so the button alone eventually finds both kinds of ground.
+  const ORDER = (() => { const r = SC.rng(2026), a = []; for (let x = X0; x <= X1; x += SLOT) a.push(x); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+  document.getElementById('dig').addEventListener('click', () => {
+    const x = ORDER.find(x => !wells.some(w => w.x === x));
+    if (x != null) dig(x);
+    else lastCap = 'again';
+    ui(); st.redraw();
+  });
+  document.getElementById('again').addEventListener('click', () => { reset(); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__isaura = { G, W, H, SLOT, X0, X1, PEOPLE, get wells(){ return wells; } };
+})();
+</script>
+</body>
+</html>
