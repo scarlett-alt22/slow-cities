@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>皮拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与名字 · 之三 · 读到的第 33 座</p>
+    <h1>皮拉</h1>
+    <p class="lede">很长一段时间里，马可只能凭名字想皮拉：海湾斜坡上一座城堡似的城，高窗高塔，像扣着一个罩子；城中心一个广场，深得像井，广场当中一口井。他从没去过。后来，旅行把他带到了皮拉。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="上面一排是几个没去过的城的名字，每个名字上头只有一笔小小的景。下面大的一块，开头画的是凭名字想出来的皮拉：海湾、斜坡上的城墙和高塔、一个罩子、井一样深的广场和当中的井，上面写着皮拉。按「到皮拉去」以后，真的皮拉出现：远处是沙丘，看不见海，几条笔直的长街，不高的房子一簇一簇隔着空，木料场、木工厂，风吹着抽水泵的叶轮，空气里浮着黄尘；皮拉这个名字写在它上面。想出来的那座缩到上面那一排里，跟没去过的城站在一起，名字那里空着"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="go" type="button">到皮拉去</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-09 22:01，12-05 凌晨做的，动手前回原章核过一遍。凭名字想出来的那座（海湾斜坡上的城堡城、高窗高塔像扣着罩子、井一样深的广场和当中的井）和到了以后看见的那座（海藏在沙丘后面离城很远、街道又直又长、房子隔着空聚在一起都不高、中间是放木料的地方和木工厂、风吹着抽水泵的叶轮、黄尘浮动的空气、嗡嗡的声音），都照书。四个没去过的名字和它们的先后也照书：前一回是埃乌伏拉西亚、奥迪莱、马尔加拉、杰图利亚，后一回成了杰图利亚、奥迪莱、埃乌伏拉西亚、马尔加拉。每个名字上头那一笔景是我画的，书里只说它们的名字带着一点形象，没说是什么。到了就回不去、页面上没有「从头再来」，是我的做法：书里说从那以后，这个名字不可能再有别的意思。</p>
+
+  <nav class="cities"><a href="./isaura.html">← 伊萨乌拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: a name makes a city before you ever get there. When you arrive, the real one takes
+  // the name, and the one the name had made does not vanish: it goes on standing among the cities
+  // you have never seen, with its well, and nothing written under it.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const SEA = '#35607e', SLOPE = '#2a2e44', PIT = '#0c0d11', WELL = '#86b6d2';
+  const DUNE = '#8a7650', LAND = '#2e2a24', STREET = '#7d6e55', HOUSE = '#5c5f73', TIMBER = '#9a6a3a', VANE = '#d8c9a0', DUST = '#c8ad6a';
+  const BAND = 232;                                   // above this: the names; below: Pyrrha
+  const MAIN = { x: 0, y: BAND + 8, w: W, h: H - BAND - 8 };
+  const SLOT_W = 290, SLOT_H = 140, slotX = i => 40 + i * 308, SLOT_Y = 24, NAME_Y = 196;
+  const ARRIVE_S = 1.6;
+
+  // The cities he has never seen, in the order the chapter names them: once before Pyrrha, once after.
+  const BEFORE = ['埃乌伏拉西亚', '奥迪莱', '马尔加拉', '杰图利亚'];
+  const AFTER  = ['杰图利亚', '奥迪莱', '埃乌伏拉西亚', '马尔加拉'];
+
+  let arrived = false, arrivedAt = 0, lastCap = 'start';
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+  const ease = t => { if (!arrived) return 0; if (st && st.reduce) return 1; const u = Math.min(1, Math.max(0, (t - arrivedAt) / ARRIVE_S)); return u * u * (3 - 2 * u); };
+
+  // ---------- the names ----------
+  // One small sight for each unseen name. The book gives none of them; these strokes are mine.
+  const SIGHTS = {
+    '埃乌伏拉西亚': (ctx, x, y) => { for (let k = 0; k < 5; k++){ ctx.beginPath(); ctx.moveTo(x + 90 + k * 22, y + 110 - k * 18); ctx.lineTo(x + 112 + k * 22, y + 110 - k * 18); ctx.lineTo(x + 112 + k * 22, y + 92 - k * 18); ctx.stroke(); } },      // a stair
+    '奥迪莱':       (ctx, x, y) => { ctx.beginPath(); ctx.moveTo(x + 100, y + 120); ctx.lineTo(x + 100, y + 60); ctx.arc(x + 145, y + 60, 45, Math.PI, 0); ctx.lineTo(x + 190, y + 120); ctx.stroke(); },   // an arch
+    '马尔加拉':     (ctx, x, y) => { ctx.beginPath(); ctx.moveTo(x + 145, y + 120); ctx.lineTo(x + 145, y + 40); ctx.stroke(); ctx.fillStyle = C.lamp; ctx.fillRect(x + 137, y + 28, 16, 16); },            // a lamp on a post
+    '杰图利亚':     (ctx, x, y) => { ctx.beginPath(); ctx.moveTo(x + 40, y + 100); ctx.quadraticCurveTo(x + 145, y + 40, x + 250, y + 100); ctx.moveTo(x + 40, y + 100); ctx.lineTo(x + 250, y + 100); ctx.stroke(); }  // a bridge
+  };
+
+  function band(ctx, e){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, BAND);
+    ctx.fillStyle = C.rule; ctx.fillRect(0, BAND, W, 2);
+    const order = e >= .5 ? AFTER : BEFORE;
+    ctx.save();
+    ctx.font = '400 34px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    order.forEach((name, i) => {
+      const x = slotX(i);
+      ctx.globalAlpha = .6; ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      SIGHTS[name](ctx, x, SLOT_Y);
+      ctx.globalAlpha = 1; ctx.fillStyle = C.dim;
+      ctx.fillText(name, x + SLOT_W / 2, NAME_Y);
+    });
+    ctx.restore();
+    if (e > 0){                                         // where the bay city's name would be: nothing
+      ctx.save(); ctx.globalAlpha = e; ctx.setLineDash([8, 8]); ctx.strokeStyle = C.dim; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(slotX(4) + 90, NAME_Y + 10); ctx.lineTo(slotX(4) + 200, NAME_Y + 10); ctx.stroke(); ctx.restore();
+    }
+  }
+
+  // ---------- the Pyrrha the name made ----------
+  // Drawn in MAIN's own coordinates; arrival shrinks it into the fifth slot of the band.
+  function imagined(ctx){
+    const { x: X, y: Y } = MAIN;
+    ctx.fillStyle = SLOPE;                              // the slope down to the bay
+    ctx.beginPath(); ctx.moveTo(X + 380, Y + MAIN.h); ctx.lineTo(X + 1600, Y + 170); ctx.lineTo(X + 1600, Y + MAIN.h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = SEA;                                // the bay
+    ctx.beginPath(); ctx.moveTo(X, Y + 430); ctx.quadraticCurveTo(X + 260, Y + 470, X + 380, Y + MAIN.h); ctx.lineTo(X, Y + MAIN.h); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 4;       // the walls, stepping up the slope
+    ctx.beginPath(); ctx.moveTo(X + 640, Y + 560);
+    for (let x = 640; x < 1460; x += 40){ const y = 560 - (x - 640) * .4; ctx.lineTo(X + x, Y + y - 18); ctx.lineTo(X + x + 20, Y + y - 18); ctx.lineTo(X + x + 20, Y + y - 11); ctx.lineTo(X + x + 40, Y + y - 11); }
+    ctx.stroke();
+    const TOWERS = [[760, 170], [900, 210], [1080, 190], [1240, 220]];       // tall towers with tall windows
+    TOWERS.forEach(([x, h], k) => {
+      const base = Y + 560 - (x - 640) * .4 - 18;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3; ctx.strokeRect(X + x - 26, base - h, 52, h);
+      ctx.fillStyle = C.lamp; for (let y = base - h + 30; y < base - 50; y += 80) ctx.fillRect(X + x - 6, y, 12, 48);
+    });
+    ctx.save(); ctx.globalAlpha = .45; ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;   // as if a cover were set over it
+    ctx.beginPath(); ctx.ellipse(X + 1010, Y + 470, 470, 370, 0, Math.PI, 2 * Math.PI); ctx.stroke(); ctx.restore();
+    const sq = { x: X + 960, y: Y + 440, w: 150 };      // the square, deep as a well, and the well in the middle of it
+    ctx.fillStyle = PIT; ctx.fillRect(sq.x, sq.y, sq.w, 190);
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 2; ctx.strokeRect(sq.x, sq.y, sq.w, 190);
+    ctx.fillStyle = WELL; ctx.beginPath(); ctx.ellipse(sq.x + sq.w / 2, sq.y + 172, 24, 9, 0, 0, 6.29); ctx.fill();
+  }
+
+  // ---------- the Pyrrha he arrived in ----------
+  const HY = MAIN.y + 200;                              // the horizon
+  const STREETS = [HY + 130, HY + 270, HY + 400];
+  // Houses grouped with gaps between them, none of them tall; between the groups, timber and workshops.
+  const LOTS = (() => {
+    const r = SC.rng(3303), lots = [];
+    STREETS.forEach((y, si) => {
+      let x = 70 + si * 60;
+      while (x < 1500){
+        const n = 3 + Math.floor(r() * 3);
+        for (let k = 0; k < n && x < 1500; k++){ lots.push({ kind: 'house', x, y, w: 46 + r() * 22, h: 38 + r() * 40 }); x += lots[lots.length - 1].w + 10; }
+        x += 30;
+        if (x < 1440) { lots.push({ kind: r() < .5 ? 'timber' : 'shop', x, y, w: 120 }); x += 150; }
+      }
+    });
+    return lots;
+  })();
+  const PUMPS = [[300, HY + 130], [980, HY + 270], [1380, HY + 130], [620, HY + 400]];
+  const MOTES = (() => { const r = SC.rng(77); return Array.from({ length: 60 }, () => ({ x: r() * W, y: MAIN.y + 20 + r() * (MAIN.h - 40), v: 8 + r() * 14 })); })();
+
+  function real(ctx, t){
+    const g = ctx.createLinearGradient(0, MAIN.y, 0, HY);
+    g.addColorStop(0, C.sky); g.addColorStop(1, '#4a4030');
+    ctx.fillStyle = g; ctx.fillRect(0, MAIN.y, W, HY - MAIN.y);
+    ctx.fillStyle = DUNE;                               // dunes; the sea is behind them, far off, and never drawn
+    ctx.beginPath(); ctx.moveTo(0, HY);
+    for (let x = 0; x <= W; x += 40) ctx.lineTo(x, HY - 22 - 18 * Math.sin(x / 130) - 10 * Math.sin(x / 47));
+    ctx.lineTo(W, HY); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = LAND; ctx.fillRect(0, HY, W, H - HY);
+    ctx.strokeStyle = STREET; ctx.lineWidth = 6;        // straight, long
+    STREETS.forEach(y => { ctx.beginPath(); ctx.moveTo(40, y); ctx.lineTo(W - 40, y); ctx.stroke(); });
+    LOTS.forEach(l => {
+      if (l.kind === 'house'){ ctx.fillStyle = HOUSE; ctx.fillRect(l.x, l.y - 3 - l.h, l.w, l.h); }
+      else if (l.kind === 'timber'){ ctx.fillStyle = TIMBER; for (let k = 0; k < 4; k++) ctx.fillRect(l.x + k * 6, l.y - 12 - k * 12, l.w - k * 12, 10); }
+      else { ctx.fillStyle = TIMBER; ctx.fillRect(l.x, l.y - 3 - 56, l.w, 56); ctx.fillStyle = LAND; ctx.fillRect(l.x + 44, l.y - 3 - 34, 32, 34); }
+    });
+    PUMPS.forEach(([x, y], k) => {
+      const top = y - 170;
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x - 26, y - 3); ctx.lineTo(x, top); ctx.lineTo(x + 26, y - 3); ctx.stroke();
+      const a0 = (st && st.reduce) ? .2 : t * 1.3 + k;
+      ctx.strokeStyle = VANE; ctx.lineWidth = 4;
+      for (let b = 0; b < 12; b++){ const a = a0 + b * Math.PI / 6; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 10, top + Math.sin(a) * 10); ctx.lineTo(x + Math.cos(a) * 44, top + Math.sin(a) * 44); ctx.stroke(); }
+    });
+    ctx.fillStyle = DUST;                               // yellow dust in the air
+    MOTES.forEach(m => { const x = (st && st.reduce) ? m.x : (m.x + t * m.v) % W; ctx.fillRect(x, m.y, 4, 4); });
+  }
+
+  function label(ctx){
+    ctx.save(); ctx.font = '700 56px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.ink; ctx.fillText('皮拉', W / 2, MAIN.y + 60); ctx.restore();
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    const e = ease(t);
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    band(ctx, e);
+    if (e > 0){ ctx.save(); ctx.globalAlpha = e; real(ctx, t); ctx.restore(); }
+    // the bay city: full size below, then smaller and smaller until it stands in the fifth slot
+    const s1 = Math.min(SLOT_W / MAIN.w, SLOT_H / MAIN.h);
+    const s = 1 + (s1 - 1) * e;
+    const tx = (slotX(4) + (SLOT_W - MAIN.w * s1) / 2 - MAIN.x * s1) * e, ty = (SLOT_Y + (SLOT_H - MAIN.h * s1) / 2 - MAIN.y * s1) * e;
+    ctx.save(); ctx.translate(tx, ty); ctx.scale(s, s);
+    if (e > 0 && e < 1) ctx.globalAlpha = .4 + .6 * Math.abs(1 - 2 * e);
+    imagined(ctx);
+    ctx.restore();
+    label(ctx);
+  }
+
+  // ---------- page ----------
+  function ui(){
+    const CAP = {
+      start: '这是我凭名字想出来的皮拉。我从没去过。',
+      seen: '从那以后，皮拉这个名字唤起的就是这个：这种光，这种嗡嗡的声音，这种黄尘浮动的空气。',
+      arrive: '一踏上这块地，以前想的就全忘了：海藏在起伏的沙丘后面，离城很远；街道又直又长；房子隔着空聚在一起，都不高；中间放木料，有木工厂；风吹着抽水泵的叶轮。',
+      nameless: '海湾上的高城还在那里，广场当中还是那口井。可我怎么也叫不出她的名字，也想不起当初怎么给了她一个全错的名字。'
+    };
+    document.getElementById('caption').textContent = CAP[lastCap] || lastCap;
+    document.getElementById('moral').textContent = arrived
+      ? '我脑子里还装着许多没见过、也见不到的城，她们的名字各带着一点景。皮拉这个名字，除此之外再不可能有别的意思。'
+      : '对我来说，在好长一段时间里，皮拉就是这个样子。我只能凭名字想。';
+    document.getElementById('go').disabled = arrived;
+  }
+
+  function arrive(){
+    if (arrived) return;
+    arrived = true; arrivedAt = clock(); lastCap = 'arrive';
+  }
+
+  const cv = document.getElementById('c');
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    if (y < BAND){
+      const i = Math.floor((x - 40) / 308);
+      if (i < 0 || i > 4 || x - slotX(i) > SLOT_W) return;
+      const order = arrived ? AFTER : BEFORE;
+      if (i < 4) lastCap = order[i] + '：没去过，以后也去不了。这个名字带着的，只有这一点景。';
+      else if (arrived) lastCap = 'nameless';
+      else return;
+    } else {
+      lastCap = arrived ? 'seen' : 'start';
+    }
+    ui(); st.redraw();
+  });
+  document.getElementById('go').addEventListener('click', () => { arrive(); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__pyrrha = { W, H, BAND, MAIN, HY, STREETS, PUMPS, BEFORE, AFTER, slotX, SLOT_W, SLOT_Y, SLOT_H, NAME_Y, get arrived(){ return arrived; } };
+})();
+</script>
+</body>
+</html>
