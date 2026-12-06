@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>阿格劳拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+  #say { display: flex; flex-wrap: wrap; gap: .5em; justify-content: center; margin: .4em 0 .2em; }
+  #say button[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与名字 · 之一 · 读到的第 25 座</p>
+    <h1>阿格劳拉</h1>
+    <p class="lede">关于阿格劳拉，马可能讲的，不外乎当地居民口头常说的那些话。要是照他亲眼所见去讲，那是一座毫无色彩、毫无特征、随意建在那里的城。可这话也不真：在某些时刻、某些街道上，你会看到一件难以混淆的、罕见的、甚至辉煌的东西。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="上面一条是两格记忆：左边一格写着「建在名字上的阿格劳拉」，讲出去的话都落在这里；右边一格写着「长在土地上的阿格劳拉」，只有一圈虚线，里面什么都没有。下面是看到的阿格劳拉：五条灰街，灰房子随意地排着，街上站着几个居民。你在其中一条街上。只有在第四条街、傍晚六点那一个钟头，那条街上会出现一件有颜色的东西：一排窗子同时打开，挂出来的布和灯。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="street" type="button">换一条街</button>
+    <button id="hour" type="button">等一个钟头</button>
+    <button class="primary" id="tell" type="button">讲给可汗听</button>
+  </div>
+  <div id="say">
+    <button id="say0" type="button" hidden></button>
+    <button id="say1" type="button" hidden></button>
+    <button id="say2" type="button" hidden></button>
+    <button id="say3" type="button" hidden></button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-07 02:05，12-06 早上做的，动手前回原章核过一遍。居民口头常说的话有四类：道德箴言、关于过错的格言、奇谈怪论、对规则的执拗见解，这四类照书；每类那一句具体说什么，书里没给，是我编的。毫无色彩、毫无特征、随意建着，照书；「某些时刻、某些街道」照书，定成第四条街、傍晚六点，是我定的；那件东西画成一排窗子同时打开、挂出布和灯，也是我画的，书里只说它难以混淆、罕见、甚至辉煌。讲给可汗听时只有那四句可选、没有地方写自己的话，照书：传说已经把词汇封住了，只能重复传说的话。两座城在记忆里分开放、只能讲其中一座，另一座无法用言语表述，照书。没画：传说里从前平常的如今古怪、从前怪诞的如今成了习惯，德行和过错的观念变了。</p>
+
+  <nav class="cities"><a href="./pyrrha.html">← 皮拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: you can see the rare thing, but you can only tell the city in the words its
+  // legends already use. Two cities are kept apart in memory; only one of them can be told.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const GREYS = ['#5d5e62', '#68696d', '#727377', '#7c7d80'];
+  const ROAD = '#4a4b4f', GROUND = '#3b3c40', HERE = '#b9b9bb', PERSON = '#9a9a9d';
+  const AWNING = ['#c0533c', '#d9a441', '#3f8f8a', '#b8577e'], LIGHT = '#ffd98a';
+  const BAND = 250;                                   // above: the two cities kept in memory; below: the one seen
+  const SLOT = [{ x: 40, y: 18, w: 740, h: 214 }, { x: 820, y: 18, w: 740, h: 214 }];
+  const STREETS = [410, 510, 610, 710, 810];   // the caption sits over the bottom of the canvas          // five grey streets
+  const RARE = { street: 3, hour: 18 };               // where and when the rare thing is (mine; the book says only "some")
+  const HOURS = ['零点', '一点', '两点', '三点', '四点', '五点', '早上六点', '早上七点', '早上八点', '早上九点', '上午十点', '上午十一点', '中午十二点', '下午一点', '下午两点', '下午三点', '下午四点', '下午五点', '傍晚六点', '晚上七点', '晚上八点', '晚上九点', '晚上十点', '夜里十一点'];
+
+  // The four kinds of thing its people always say. The kinds are the book's; each sentence is mine.
+  const SAYINGS = [
+    { kind: '道德箴言', text: '阿格劳拉人守着阿格劳拉人的本分。' },
+    { kind: '关于过错的格言', text: '在阿格劳拉，迟到的人自己知道错在哪儿。' },
+    { kind: '奇谈怪论', text: '阿格劳拉的钟走得慢，所以这里的人活得长。' },
+    { kind: '对规则的执拗见解', text: '门要朝北开，向来如此。' }
+  ];
+
+  // Houses: colourless, featureless, put down at random.
+  const LOTS = (() => {
+    const r = SC.rng(1107), lots = [];
+    STREETS.forEach((y, si) => {
+      let x = 40 + r() * 60;
+      while (x < W - 80){
+        const w = 40 + r() * 80, h = 30 + r() * 60;
+        lots.push({ x, y, w, h, g: GREYS[Math.floor(r() * GREYS.length)] });
+        x += w + 6 + r() * 40;
+      }
+    });
+    return lots;
+  })();
+  // Residents standing about; each one says one of the four things.
+  const PEOPLE = [[260, 0, 0], [980, 1, 1], [520, 2, 2], [1320, 4, 3], [760, 4, 0], [180, 3, 1]].map(([x, s, k]) => ({ x, y: STREETS[s], s, k }));
+
+  let street = 0, hour = 9, saysOpen = false, told = [], seenRare = false, lastCap = 'start';
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+  const rareNow = () => street === RARE.street && hour === RARE.hour;
+
+  // ---------- the two cities in memory ----------
+  function memory(ctx){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, BAND);
+    ctx.fillStyle = C.rule; ctx.fillRect(0, BAND, W, 2);
+    ctx.save(); ctx.textBaseline = 'top';
+    const a = SLOT[0];                                 // the one built on its name: everything told lands here
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 2; ctx.strokeRect(a.x, a.y, a.w, a.h);
+    ctx.font = '400 40px ' + C.display; ctx.fillStyle = C.dim; ctx.fillText('建在名字上的阿格劳拉', a.x + 20, a.y + 16);
+    ctx.font = '400 30px ' + C.display; ctx.fillStyle = C.ink;
+    told.slice(-3).forEach((t, i) => ctx.fillText('「' + t + '」', a.x + 20, a.y + 76 + i * 44));
+    const b = SLOT[1];                                 // the one grown on its own ground: nothing can be put here
+    ctx.setLineDash([10, 10]); ctx.strokeStyle = C.dim; ctx.strokeRect(b.x, b.y, b.w, b.h); ctx.setLineDash([]);
+    ctx.font = '400 40px ' + C.display; ctx.fillStyle = C.dim; ctx.fillText('长在土地上的阿格劳拉', b.x + 20, b.y + 16);
+    ctx.restore();
+  }
+
+  // ---------- the Aglaura seen ----------
+  function seen(ctx, t){
+    ctx.fillStyle = GROUND; ctx.fillRect(0, BAND + 2, W, H - BAND - 2);
+    STREETS.forEach((y, i) => {
+      ctx.strokeStyle = i === street ? HERE : ROAD; ctx.lineWidth = i === street ? 6 : 4;
+      ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(W - 30, y); ctx.stroke();
+    });
+    LOTS.forEach(l => { ctx.fillStyle = l.g; ctx.fillRect(l.x, l.y - 4 - l.h, l.w, l.h); });
+    PEOPLE.forEach(p => { ctx.fillStyle = PERSON; ctx.fillRect(p.x - 5, p.y - 40, 10, 34); ctx.beginPath(); ctx.arc(p.x, p.y - 48, 8, 0, 6.29); ctx.fill(); });
+    if (rareNow()) rare(ctx, t);
+    ctx.save(); ctx.font = '700 48px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.ink; ctx.fillText('阿格劳拉', W / 2, BAND + 48); ctx.restore();
+  }
+
+  // The rare thing. Hand-drawn, not from the generator: a row of windows on one street opening at once,
+  // cloth and lamps hung out of them. The only colour in the city.
+  const RARE_X = [420, 560, 700, 840, 980, 1120];
+  function rare(ctx, t){
+    const y = STREETS[RARE.street];
+    const sway = (st && st.reduce) ? 0 : Math.sin(t * 1.4);
+    ctx.save();
+    ctx.fillStyle = LIGHT; ctx.globalAlpha = .25; ctx.fillRect(380, y - 120, 800, 116); ctx.globalAlpha = 1;
+    RARE_X.forEach((x, k) => {
+      ctx.fillStyle = LIGHT; ctx.fillRect(x, y - 110, 44, 30);               // an open window, lit
+      ctx.fillStyle = AWNING[k % AWNING.length];                            // cloth hung out of it
+      ctx.beginPath(); ctx.moveTo(x - 6, y - 80); ctx.lineTo(x + 50, y - 80);
+      ctx.lineTo(x + 44 + sway * 6, y - 30); ctx.lineTo(x + sway * 6, y - 30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = LIGHT; ctx.beginPath(); ctx.arc(x + 22 + sway * 3, y - 18, 7, 0, 6.29); ctx.fill();   // a lamp
+    });
+    ctx.restore();
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    memory(ctx); seen(ctx, t);
+  }
+
+  // ---------- page ----------
+  const caption = () => {
+    const where = '第' + '一二三四五'[street] + '条街，' + HOURS[hour] + '。';
+    const CAP = {
+      start: where + '灰的街，灰的房子，随意建在那里。',
+      walk: where + (rareNow() ? '这条街上，此刻，一排窗子同时打开了，挂出布和灯。整座城只有这里有颜色。' : '灰的街，灰的房子，随意建在那里。'),
+      ask: '我想讲给你听。能用的话只有这些，都是阿格劳拉人口头常说的。',
+      sealed: '我想讲的是第四条街上那一排窗子。可话一出口，就是这一句。传说早把词汇封住了，我只能重复传说的话，讲不出自己的话来。',
+      plain: '我讲的是阿格劳拉人口头常说的话。说出去的，都落进了建在名字上的那一座。',
+      land: '长在土地上的阿格劳拉，我愿意把她跟另一座分开记着，可没法用言语讲她。她早已消逝了。',
+      named: '建在名字上的阿格劳拉，是我唯一能讲给你听的那一座。'
+    };
+    return CAP[lastCap] || lastCap;
+  };
+
+  function ui(){
+    document.getElementById('caption').textContent = caption();
+    document.getElementById('moral').textContent = seenRare
+      ? '居民始终相信他们住在建在自己名字上的阿格劳拉，发现不了那座长在自己土地上的。传说中的城，很大部分是她实际存在所需要的；在自己土地上的那座，却较少存在。'
+      : '要是照亲眼所见去讲，那是一座毫无色彩、毫无特征的城。可这话也不真。';
+    SAYINGS.forEach((s, i) => { const b = document.getElementById('say' + i); b.textContent = s.text; b.hidden = !saysOpen; });
+    document.getElementById('tell').disabled = saysOpen;
+  }
+
+  function say(i){
+    if (!saysOpen) return;
+    told.push(SAYINGS[i].text);
+    lastCap = rareNow() ? 'sealed' : 'plain';
+    saysOpen = false;
+  }
+
+  const cv = document.getElementById('c');
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    if (y < BAND){ lastCap = x > SLOT[1].x ? 'land' : 'named'; }
+    else {
+      const p = PEOPLE.find(p => Math.abs(p.x - x) < 30 && y > p.y - 70 && y < p.y + 6);
+      if (p) lastCap = '一个阿格劳拉人说：「' + SAYINGS[p.k].text + '」（' + SAYINGS[p.k].kind + '）';
+      else lastCap = 'walk';
+    }
+    ui(); st.redraw();
+  });
+  document.getElementById('street').addEventListener('click', () => { street = (street + 1) % STREETS.length; saysOpen = false; lastCap = 'walk'; if (rareNow()) seenRare = true; ui(); st.redraw(); });
+  document.getElementById('hour').addEventListener('click', () => { hour = (hour + 1) % 24; saysOpen = false; lastCap = 'walk'; if (rareNow()) seenRare = true; ui(); st.redraw(); });
+  document.getElementById('tell').addEventListener('click', () => { saysOpen = true; lastCap = 'ask'; ui(); st.redraw(); });
+  SAYINGS.forEach((s, i) => document.getElementById('say' + i).addEventListener('click', () => { say(i); ui(); st.redraw(); }));
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__aglaura = { W, H, BAND, SLOT, STREETS, RARE, SAYINGS, PEOPLE, AWNING, LIGHT, get street(){ return street; }, get hour(){ return hour; }, get told(){ return told.slice(); }, get saysOpen(){ return saysOpen; } };
+})();
+</script>
+</body>
+</html>
