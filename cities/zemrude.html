@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>珍茹德 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与眼睛 · 之二 · 读到的第 24 座</p>
+    <h1>珍茹德</h1>
+    <p class="lede">珍茹德的形状，是看她的人的心情给的。吹着口哨、昂着头走，你就从下往上认识她；指甲掐着手心、低着头走，你眼里就只剩下脚底下的东西。你没法说哪一种更真。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一条街的竖剖面。上面是一排房子：窗台、飘动的窗帘，最高处的平台上有一座喷泉；一根排水管从屋顶一直通到路面。中间是路面：铺路的石子、水沟、下水道口的盖子、鱼鳞和废纸。路面底下是地窖、地基和一口水井，起初看不见。你用哪种心情走，哪一层就亮；日子一天天过去，墙根积起前一天的愁闷，视线顺着排水管滑到路面上，最后投进地下。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="up" type="button">吹着口哨，昂着头走</button>
+    <button id="down" type="button">指甲掐着手心，低着头走</button>
+    <button class="primary" id="day" type="button">又过了一天</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-07 00:21，12-07 凌晨做的，动手前回原章核过一遍（城市与眼睛之二）。心情给城形状；昂首吹口哨的人从下往上认识她：窗台、飘动的窗帘、喷泉；指甲掐着手心低头走的人只看得见路面、水沟、下水道口的盖子、鱼鳞和废纸；你没法说这一种比那一种更真；关于高处，多半要靠别人的记忆；所有的人迟早让视线顺着排水管往下，再也离不开路面的石子；最后目光投进地窖、地基和水井——这些照书。书里「前一天的愁闷沉淀在街角墙根」是那些往下走的人每天看见的，我把它画成每过一天墙根就多积一层。喷泉放在最高的平台上，是照「从下往上」那个顺序摆的，书里没说它在哪儿；第三天视线落到路面、第五天看进地下，天数是我定的；别人的记忆画成只剩轮廓的高处，也是我画的。没画：书说反过来的情形不排除、只是一定罕见——这里落到路面以后再抬头就上不去了，那扇罕见的门我没开。</p>
+
+  <nav class="cities"><a href="./aglaura.html">← 阿格劳拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: the same street is a different city depending on where your eyes go,
+  // and sooner or later everyone's eyes slide down the drainpipe and stay on the paving.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const STREET = 560, KERB = 660;                     // above STREET: the high city; STREET..KERB: the paving; below KERB: underground
+  const SETTLE = 3, DEEP = 5;                          // days until the eyes stay down / go underground (mine)
+  const FACADE = '#6e6a66', ROOF = '#5b5754', SILL = '#d8cfc0', GLASS = '#3a3d44';
+  const CURTAIN = ['#e7d9b8', '#c9d6e3', '#e3c1c1'], WATER = '#9fd3e6', BASIN = '#cfc6b6';
+  const PAVE = '#4b4b4f', STONE = '#5a5a5f', GUTTER = '#2e3033', DRAIN = '#8d8f93', SCALE = '#c8d3da', PAPER = '#e8e4da';
+  const CELLAR = '#2a2622', FOUND = '#5a5046', WELL = '#1c2a33', DEEPWATER = '#3c6e85', GLOOM = '#232327', PIPE = '#7d7f84';
+
+  const HOUSES = [[60, 150], [360, 110], [660, 170], [960, 130], [1260, 150]].map(([x, top]) => ({ x, top, w: 280 }));
+  const WINDOWS = [];
+  HOUSES.forEach((h, hi) => { [0, 1].forEach(row => [0, 1, 2].forEach(col => WINDOWS.push({ x: h.x + 30 + col * 85, y: h.top + 70 + row * 150, hi, k: (hi + row + col) % 3 }))); });
+  const FOUNTAIN = { x: HOUSES[3].x + 140, y: HOUSES[3].top };      // on the highest terrace (where it stands is mine)
+  const PIPE_X = HOUSES[1].x + HOUSES[1].w - 14;                        // one drainpipe, roof to gutter
+  const DRAINS = [330, 930, 1430];
+  const SCALES = (() => { const r = SC.rng(1107 + 6), a = []; for (let i = 0; i < 14; i++) a.push({ x: 700 + r() * 220, y: STREET + 68 + r() * 26, a: r() * 3 }); return a; })();
+  const PAPERS = [[200, 74, .3], [560, 70, -.4], [1120, 78, .2], [1340, 68, -.1]].map(([x, dy, a]) => [x, STREET + dy, a]);
+  const CORNERS = HOUSES.flatMap(h => [h.x, h.x + h.w]);
+  const CELLARS = [0, 2, 4].map(i => ({ x: HOUSES[i].x + 30, y: KERB + 66, w: 220, h: 80 }));
+  const WELLSHAFT = { x: 1170, top: KERB, bottom: KERB + 170, r: 34 };   // stays above the caption
+
+  let gaze = null, day = 0, lastCap = 'start';
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+  const settled = () => day >= SETTLE;
+  // How bright each layer is for the current gaze. 'mem' means the high city is only an outline: other people's memory.
+  const LAYERS = {
+    null:    { high: .55, mem: false, street: .55, under: 0 },
+    up:      { high: 1,   mem: false, street: .2,  under: 0 },
+    down:    { high: .45, mem: true,  street: 1,   under: 0 },
+    below:   { high: .3,  mem: true,  street: .5,  under: 1 }
+  };
+  const L = () => LAYERS[gaze];
+
+  // ---------- the high city ----------
+  function high(ctx, t){
+    const l = L(); if (l.high <= 0) return;
+    const sway = (st && st.reduce) ? 0 : Math.sin(t * 1.6);
+    ctx.save(); ctx.globalAlpha = l.high;
+    if (l.mem){                                        // other people's memory: outlines only, nothing filled
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.setLineDash([8, 8]);
+      HOUSES.forEach(h => ctx.strokeRect(h.x, h.top, h.w, STREET - h.top));
+      WINDOWS.forEach(w => ctx.strokeRect(w.x, w.y, 50, 64));
+      ctx.beginPath(); ctx.ellipse(FOUNTAIN.x, FOUNTAIN.y - 14, 60, 14, 0, 0, 6.29); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = '400 42px ' + C.display; ctx.fillStyle = C.dim; ctx.textBaseline = 'top';
+      ctx.fillText('高处：别人的记忆', 60, 40);
+    } else {
+      HOUSES.forEach(h => { ctx.fillStyle = FACADE; ctx.fillRect(h.x, h.top, h.w, STREET - h.top); ctx.fillStyle = ROOF; ctx.fillRect(h.x - 8, h.top - 12, h.w + 16, 12); });
+      WINDOWS.forEach(w => {
+        ctx.fillStyle = GLASS; ctx.fillRect(w.x, w.y, 50, 64);
+        ctx.fillStyle = CURTAIN[w.k];                    // a curtain, moving
+        const s = sway * (6 + w.k * 2);
+        ctx.beginPath(); ctx.moveTo(w.x + 2, w.y + 2); ctx.lineTo(w.x + 30, w.y + 2);
+        ctx.lineTo(w.x + 24 + s, w.y + 62); ctx.lineTo(w.x + 2, w.y + 62); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = SILL; ctx.fillRect(w.x - 7, w.y + 64, 64, 9);       // the sill
+      });
+      // the fountain on the highest terrace
+      ctx.fillStyle = BASIN; ctx.fillRect(FOUNTAIN.x - 64, FOUNTAIN.y - 26, 128, 20);
+      ctx.strokeStyle = WATER; ctx.lineWidth = 4;
+      [-1, 0, 1].forEach(k => {
+        const hgt = 60 + (k === 0 ? 30 : 0) + ((st && st.reduce) ? 0 : Math.sin(t * 3 + k) * 6);
+        ctx.beginPath(); ctx.moveTo(FOUNTAIN.x + k * 10, FOUNTAIN.y - 26);
+        ctx.quadraticCurveTo(FOUNTAIN.x + k * 40, FOUNTAIN.y - 26 - hgt, FOUNTAIN.x + k * 60, FOUNTAIN.y - 26); ctx.stroke();
+      });
+    }
+    // the drainpipe is drawn either way
+    ctx.fillStyle = PIPE; ctx.fillRect(PIPE_X, HOUSES[1].top - 10, 10, STREET - HOUSES[1].top + 44);
+    ctx.restore();
+  }
+
+  // ---------- the paving ----------
+  function street(ctx){
+    const l = L();
+    ctx.save(); ctx.globalAlpha = l.street;
+    ctx.fillStyle = PAVE; ctx.fillRect(0, STREET, W, KERB - STREET);
+    ctx.strokeStyle = STONE; ctx.lineWidth = 2;
+    for (let x = 0; x < W; x += 64){ ctx.beginPath(); ctx.moveTo(x, STREET); ctx.lineTo(x, KERB); ctx.stroke(); }
+    ctx.fillStyle = GUTTER; ctx.fillRect(0, STREET + 36, W, 14);                     // the gutter
+    DRAINS.forEach(x => { ctx.fillStyle = DRAIN; ctx.beginPath(); ctx.arc(x, STREET + 43, 22, 0, 6.29); ctx.fill(); });   // drain covers
+    SCALES.forEach(s => { ctx.fillStyle = SCALE; ctx.beginPath(); ctx.ellipse(s.x, s.y, 7, 4, s.a, 0, 6.29); ctx.fill(); });   // fish scales
+    PAPERS.forEach(([x, y, a]) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillStyle = PAPER; ctx.fillRect(-22, -15, 44, 30); ctx.restore(); });   // waste paper
+    ctx.restore();
+    // yesterday's gloom, settled at the foot of the walls: one more layer each day
+    if (day > 0){
+      ctx.save(); ctx.globalAlpha = Math.max(.5, l.street); ctx.fillStyle = GLOOM;
+      const hgt = Math.min(70, 12 * day);
+      CORNERS.forEach((x, i) => { const dir = i % 2 ? -1 : 1; ctx.beginPath(); ctx.moveTo(x, STREET); ctx.lineTo(x, STREET - hgt); ctx.lineTo(x + dir * hgt * .7, STREET); ctx.closePath(); ctx.fill(); });
+      ctx.restore();
+    }
+    // once the eyes have settled, their way down: along the drainpipe
+    if (settled()){
+      ctx.save(); ctx.strokeStyle = C.lamp; ctx.lineWidth = 3; ctx.setLineDash([6, 10]);
+      ctx.beginPath(); ctx.moveTo(PIPE_X + 5, HOUSES[1].top); ctx.lineTo(PIPE_X + 5, STREET + 43); ctx.stroke(); ctx.restore();
+    }
+  }
+
+  // ---------- underground ----------
+  function under(ctx){
+    const a = L().under; if (a <= 0) return;
+    ctx.save(); ctx.globalAlpha = a;
+    HOUSES.forEach(h => { for (let x = h.x; x < h.x + h.w; x += 56){ ctx.fillStyle = FOUND; ctx.fillRect(x + 2, KERB + 8, 52, 46); } });   // foundations
+    CELLARS.forEach(c => { ctx.fillStyle = CELLAR; ctx.fillRect(c.x, c.y, c.w, c.h); ctx.fillStyle = GLASS; ctx.fillRect(c.x + 90, c.y + 10, 40, 22); });   // cellars
+    ctx.fillStyle = WELL; ctx.fillRect(WELLSHAFT.x - WELLSHAFT.r, WELLSHAFT.top, WELLSHAFT.r * 2, WELLSHAFT.bottom - WELLSHAFT.top);   // the well
+    ctx.fillStyle = DEEPWATER; ctx.fillRect(WELLSHAFT.x - WELLSHAFT.r, WELLSHAFT.bottom - 40, WELLSHAFT.r * 2, 40);
+    ctx.restore();
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    high(ctx, t); street(ctx); under(ctx);
+    ctx.save(); ctx.font = '700 48px ' + C.display; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillStyle = C.ink; ctx.fillText('珍茹德', W - 50, 30); ctx.restore();
+  }
+
+  // ---------- page ----------
+  const CAP = {
+    start: '是看她的人的心情给了珍茹德形状。今天你怎么走？',
+    up: '你吹着口哨、昂着头走，就从下往上认识她：窗台，飘动的窗帘，喷泉。',
+    down: '你指甲掐着手心、低着头走，眼里就只剩下路面、水沟、下水道口的盖子、鱼鳞和废纸。高处是什么样，你得靠别人的记忆。',
+    day: '又过了一天。前一天的愁闷沉淀在街角墙根。',
+    settle: '又过了一天。你的视线顺着排水管滑了下来，再也离不开铺路的石子。',
+    slid: '你抬了一下头。视线又顺着排水管滑回路面。高处的珍茹德，你只能靠别人的记忆了。',
+    deep: '我们继续在珍茹德的街道上走，目光投进地窖、地基和水井里。'
+  };
+  function ui(){
+    document.getElementById('caption').textContent = CAP[lastCap];
+    document.getElementById('moral').textContent = !settled()
+      ? '你没法说这一种风貌比那一种更真实。'
+      : day >= DEEP
+        ? '反过来的情形不是没有，但一定罕见。所以我们继续在珍茹德的街道上走。'
+        : '所有的人迟早都会让视线顺着排水管往下走，再也离不开路面的石子。';
+  }
+
+  function lookUp(){
+    if (settled()){ gaze = day >= DEEP ? 'below' : 'down'; lastCap = 'slid'; }
+    else { gaze = 'up'; lastCap = 'up'; }
+  }
+  function lookDown(){ gaze = day >= DEEP ? 'below' : 'down'; lastCap = gaze === 'below' ? 'deep' : 'down'; }
+  function nextDay(){
+    day++;
+    if (day >= DEEP){ gaze = 'below'; lastCap = 'deep'; }
+    else if (day >= SETTLE){ gaze = 'down'; lastCap = 'settle'; }
+    else lastCap = 'day';
+  }
+
+  const cv = document.getElementById('c');
+  document.getElementById('up').addEventListener('click', () => { lookUp(); ui(); st.redraw(); });
+  document.getElementById('down').addEventListener('click', () => { lookDown(); ui(); st.redraw(); });
+  document.getElementById('day').addEventListener('click', () => { nextDay(); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__zemrude = { W, H, STREET, KERB, SETTLE, DEEP, CURTAIN, SILL, WATER, PIPE_X, DRAINS, CELLARS, WELLSHAFT,
+    colours: { DRAIN, SCALE, PAPER, CELLAR, FOUND, WELL, GLOOM, FACADE },
+    get gaze(){ return gaze; }, get day(){ return day; } };
+})();
+</script>
+</body>
+</html>
