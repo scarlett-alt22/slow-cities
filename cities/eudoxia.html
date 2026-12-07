@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>埃乌多西亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与天空 · 之一 · 读到的第 35 座</p>
+    <h1>埃乌多西亚</h1>
+    <p class="lede">一座往上、往下两头长的乱城，收着一块对称的地毯。认真看，地毯的每一处都对得上城里的某一处。先知说，两样里有一样是天上的原样，另一样是它近似的影像。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="左边是埃乌多西亚城：弯弯曲曲的小巷、台阶、死胡同、棚屋，煤烟的污迹，来来往往的人，街一直伸出画面的上沿和下沿。右边是一块带花边的对称地毯：直线和螺旋纹，线有深红、深蓝、紫红三种颜色。认真看时，城里每一处都牵出一根线，连到地毯上对应的那一处。迷路时，地毯上有一片紫色，被一条彩线环绕着，那就是你要去的地方；城里同一条路也亮起来。问先知时，两边头上各挂一张标签，说哪个是原样、哪个是近似；再问一次，标签对调，画面一笔不变。"></canvas>
+    <div class="caption" id="caption" style="min-height:4.8em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="look" type="button">认真看</button>
+    <button id="lost" type="button">迷路了</button>
+    <button class="primary" id="oracle" type="button">问先知</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-10 04:58，12-08 凌晨做的，动手前回原章核过一遍（城市与天空之一）。照书的：城往上下两个方向延伸，弯弯曲曲的小巷、台阶、死胡同、棚屋；地毯是对称的，图案沿直线和四边重复，夹着色彩鲜艳的螺旋；乍看毫不相像，认真看每一处都相符，整座城都在图案里，连比例和顺序都对，是来来往往的人群让你看走了眼；迷路时专心看地毯，要找的街在一条深红、深蓝或紫红的线上，它环绕的那片紫就是目的地；居民拿地毯不变的图形对照心里的城，找解愁的答案、一生的故事和命运的转折；先知说一个有上帝赐予的形状（星空、行星的轨道），另一个像所有人造的东西一样是它近似的影像；占卜的人很久都认定地毯是神的那个，可用同样的方式也能得出相反的结论：宇宙真正的地图就是这座城，一片不成形状的污斑，曲折的街，灰土里塌成一堆的房子，火，黑暗里的尖叫。我定的：城的骨架画成左右对称、每处挪开一点，地毯上是没挪的位置——这样地毯能对称，城又对得上它；三种颜色的线分给哪几条街；认真看时人群变淡；两张标签和「再问一次就对调」。「对调以后画面一笔不变」是这一页的事实，也是我的读法：哪个是原样，从画上看不出来。没画：煤烟以外的海产腥味、骡子的叫声；城里的火和尖叫只在先知那段话里，没画进城里；结尾可汗和马可的那段对话（烟斗的烟，记忆是城上结的痂）。</p>
+
+  <nav class="cities"><a href="./zemrude.html">← 珍茹德</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: every place in the crooked city matches a place in the symmetric carpet,
+  // and nothing in either picture tells you which of the two is the original.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  // The city: a tall box whose streets run off the top and bottom edges. The carpet: the same
+  // proportions, smaller, inside a border band.
+  const CITY = { x: 60, y: 40, w: 680, h: 760 };           // stops above the caption; one street still runs off the bottom
+  const K = .62;
+  const CARPET = { x: 1030, y: 215, w: CITY.w * K, h: CITY.h * K };
+  const BAND = 40;
+  const FIELD = '#3a2620', BORDER = '#5a3b2c', MOTIF = '#c9a46a';
+  const LINE = { crimson: '#b0283c', indigo: '#3b4fa8', purplered: '#a8407e' };
+  const LINE_NAME = { crimson: '深红色', indigo: '深蓝色', purplered: '紫红色' };
+  const PATCH = '#7b4bb3';
+  const SPIRAL = ['#e0a33a', '#3fa7a0', '#e06a5a'];
+  const STREET = '#8a8580', SHACK = '#6b5a48', SOOT = '#1e1e1e', CROWD = '#e4d8c4', STEP = '#a39d96';
+
+  // The skeleton, symmetric about u = .5 (the symmetry is mine: it lets the carpet be symmetric
+  // and still hold the city). 0 A, 1 B, 2 C, 3 D on the axis; then L1 R1, L2 R2, L3 R3, L4 R4.
+  const NODES = [[.5, .08], [.5, .35], [.5, .62], [.5, .9],
+                 [.18, .2], [.82, .2], [.25, .48], [.75, .48], [.12, .72], [.88, .72], [.3, .88], [.7, .88]];
+  const EDGES = [[0, 1, 'crimson'], [1, 2, 'crimson'], [2, 3, 'crimson'],
+                 [0, 4, 'indigo'], [0, 5, 'indigo'], [4, 6, 'indigo'], [5, 7, 'indigo'], [6, 8, 'indigo'], [7, 9, 'indigo'], [8, 10, 'indigo'], [9, 11, 'indigo'],
+                 [1, 6, 'purplered'], [1, 7, 'purplered'], [10, 3, 'purplered'], [11, 3, 'purplered']];
+  const r = SC.rng(1110 + 458);
+  // In the city every place is moved a little off the carpet's position (never enough to change the order).
+  const JIT = NODES.map(() => [(r() - .5) * .06, (r() - .5) * .05]);
+  const carpetPt = i => [CARPET.x + NODES[i][0] * CARPET.w, CARPET.y + NODES[i][1] * CARPET.h];
+  const cityPt = i => [CITY.x + (NODES[i][0] + JIT[i][0]) * CITY.w, CITY.y + (NODES[i][1] + JIT[i][1]) * CITY.h];
+
+  // Crooked streets: the straight carpet line, bent at seven points (ends stay put).
+  function crooked(p, q, seed){
+    const rr = SC.rng(seed), pts = [p], n = 8;
+    const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+    for (let k = 1; k < n; k++){ const off = (rr() - .5) * 72; pts.push([p[0] + dx * k / n + nx * off, p[1] + dy * k / n + ny * off]); }
+    pts.push(q); return pts;
+  }
+  const STREETS = EDGES.map(([a, b], i) => crooked(cityPt(a), cityPt(b), 77 + i * 13));
+  // Dead ends, stairs, shacks, soot, and the streets that run off the top and the bottom.
+  const DEADENDS = [[4, -1, -.6], [6, -1, .3], [9, 1, -.3], [8, -1, .7], [2, 1, .5], [7, 1, .9]].map(([i, sx, a], k) => {
+    const p = cityPt(i); return crooked(p, [p[0] + sx * 90 * Math.cos(a), p[1] + 90 * Math.sin(a)], 300 + k);
+  });
+  const OFFTOP = crooked(cityPt(0), [cityPt(0)[0] - 30, -20], 401), OFFBOTTOM = crooked(cityPt(3), [cityPt(3)[0] + 40, H + 20], 402);
+  const STAIRS = [OFFBOTTOM, STREETS[1], STREETS[8]];
+  const SHACKS = (() => { const a = [], rr = SC.rng(1110 + 4); for (let i = 0; i < 44; i++){ const s = STREETS[i % STREETS.length], p = s[1 + Math.floor(rr() * 7)]; a.push([p[0] + (rr() - .5) * 70, p[1] + (rr() - .5) * 60, 22 + rr() * 20, 16 + rr() * 14]); } return a; })();
+  const SOOTS = (() => { const a = [], rr = SC.rng(1110 + 5); for (let i = 0; i < 12; i++) a.push([CITY.x + rr() * CITY.w, CITY.y + rr() * CITY.h, 34 + rr() * 50]); return a; })();
+  const PEOPLE = (() => { const a = [], rr = SC.rng(1110 + 6); for (let i = 0; i < 170; i++){ const s = STREETS[Math.floor(rr() * STREETS.length)]; a.push({ s, f: rr(), v: .03 + rr() * .05, d: rr() < .5 ? 1 : -1 }); } return a; })();
+  const along = (pts, f) => { f = ((f % 1) + 1) % 1; const k = f * (pts.length - 1), i = Math.floor(k), t = k - i, p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
+
+  // Getting lost: where you are, where you are going (mine). Shortest way on the shared skeleton.
+  const TRIPS = [[8, 5], [2, 10], [3, 0]];
+  function route(a, b){
+    const prev = { [a]: null }, q = [a];
+    while (q.length){ const n = q.shift(); if (n === b) break;
+      EDGES.forEach(([x, y], e) => { const m = x === n ? y : y === n ? x : null; if (m != null && !(m in prev)){ prev[m] = [n, e]; q.push(m); } }); }
+    const es = []; for (let n = b; prev[n]; n = prev[n][0]) es.unshift(prev[n][1]); return es;
+  }
+
+  let looked = false, trip = -1, oracle = 0, lastCap = 'start';
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+  const path = () => trip < 0 ? [] : route(TRIPS[trip][0], TRIPS[trip][1]);
+  const lastEdge = () => { const p = path(); return p.length ? EDGES[p[p.length - 1]] : null; };
+
+  // ---------- the city ----------
+  function city(ctx, t){
+    const onPath = new Set(path());
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    SOOTS.forEach(([x, y, rad]) => { ctx.globalAlpha = .45; ctx.fillStyle = SOOT; ctx.beginPath(); ctx.arc(x, y, rad, 0, 6.29); ctx.fill(); });
+    ctx.globalAlpha = 1;
+    const poly = pts => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.stroke(); };
+    ctx.strokeStyle = STREET; ctx.lineWidth = 9;
+    STREETS.forEach(poly); DEADENDS.forEach(poly); poly(OFFTOP); poly(OFFBOTTOM);
+    ctx.fillStyle = SOOT; DEADENDS.forEach(d => { const e = d[d.length - 1]; ctx.fillRect(e[0] - 7, e[1] - 7, 14, 14); });   // the dead ends stop at a wall
+    ctx.strokeStyle = STEP; ctx.lineWidth = 2;                       // stairs: rungs across three streets
+    STAIRS.forEach(s => { for (let k = 2; k < s.length - 1; k++){ const p = s[k], q = s[k + 1], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy); for (let j = 0; j < 3; j++){ const cx = p[0] + dx * j / 3, cy = p[1] + dy * j / 3; ctx.beginPath(); ctx.moveTo(cx - dy / L * 9, cy + dx / L * 9); ctx.lineTo(cx + dy / L * 9, cy - dx / L * 9); ctx.stroke(); } } });
+    SHACKS.forEach(([x, y, w, h]) => { ctx.fillStyle = SHACK; ctx.fillRect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = SOOT; ctx.beginPath(); ctx.moveTo(x - w / 2 - 3, y - h / 2); ctx.lineTo(x, y - h / 2 - 10); ctx.lineTo(x + w / 2 + 3, y - h / 2); ctx.fill(); });
+    // the way, when you are lost: the same streets the carpet tells you
+    if (onPath.size){
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 5; ctx.setLineDash([10, 8]);
+      [...onPath].forEach(e => poly(STREETS[e])); ctx.setLineDash([]);
+    }
+    ctx.restore();
+    // the crowd: it is what made you look wrong
+    const move = (st && st.reduce) ? 0 : t;
+    ctx.save(); ctx.globalAlpha = looked ? .3 : .9; ctx.fillStyle = CROWD;
+    PEOPLE.forEach(p => { const q = along(p.s, p.f + p.d * p.v * move); ctx.beginPath(); ctx.arc(q[0], q[1], 5, 0, 6.29); ctx.fill(); });
+    ctx.restore();
+    if (trip >= 0){ const p = cityPt(TRIPS[trip][0]); SC.figure(ctx, C.ink, p[0], p[1] - 6, 1.4); }
+  }
+
+  // ---------- the carpet ----------
+  function spiral(ctx, x, y, rad, col, dir){         // dir -1 turns the other way, so the two halves mirror
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath();
+    for (let a = 0; a < 6 * Math.PI; a += .2){ const rr = rad * a / (6 * Math.PI); const px = x + dir * rr * Math.cos(a), py = y + rr * Math.sin(a); a ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+  }
+  function carpet(ctx){
+    const onPath = new Set(path());
+    const X0 = CARPET.x - BAND, Y0 = CARPET.y - BAND, X1 = CARPET.x + CARPET.w + BAND, Y1 = CARPET.y + CARPET.h + BAND;
+    ctx.save();
+    ctx.fillStyle = BORDER; ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+    ctx.fillStyle = FIELD; ctx.fillRect(CARPET.x, CARPET.y, CARPET.w, CARPET.h);
+    // the border: the same motif repeated along straight lines, on all four sides
+    ctx.fillStyle = MOTIF;
+    const diamond = (x, y) => { ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x + 10, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 10, y); ctx.closePath(); ctx.fill(); };
+    for (let x = X0 + 30; x <= X1 - 29; x += 34){ diamond(x, Y0 + BAND / 2); diamond(x, Y1 - BAND / 2); }
+    for (let y = Y0 + 64; y <= Y1 - 63; y += 34){ diamond(X0 + BAND / 2, y); diamond(X1 - BAND / 2, y); }
+    // the lines of the carpet: straight, in three colours
+    ctx.lineCap = 'round';
+    EDGES.forEach(([a, b, k], e) => {
+      const p = carpetPt(a), q = carpetPt(b);
+      ctx.globalAlpha = onPath.size && !onPath.has(e) ? .35 : 1;
+      ctx.strokeStyle = LINE[k]; ctx.lineWidth = onPath.has(e) ? 9 : 5;
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    // the pattern repeats along every straight line, and an inner frame goes round the field
+    ctx.strokeStyle = MOTIF; ctx.lineWidth = 2; ctx.strokeRect(CARPET.x + 12, CARPET.y + 12, CARPET.w - 24, CARPET.h - 24);
+    ctx.fillStyle = MOTIF;
+    EDGES.forEach(([a, b]) => { const p = carpetPt(a), q = carpetPt(b);
+      for (let f = .25; f < .8; f += .25){ const x = p[0] + (q[0] - p[0]) * f, y = p[1] + (q[1] - p[1]) * f; ctx.beginPath(); ctx.arc(x, y, 4, 0, 6.29); ctx.fill(); } });
+    // bright spirals, in the corners and at every place
+    [[CARPET.x + 34, CARPET.y + 34], [CARPET.x + CARPET.w - 34, CARPET.y + 34], [CARPET.x + 34, CARPET.y + CARPET.h - 34], [CARPET.x + CARPET.w - 34, CARPET.y + CARPET.h - 34]]
+      .forEach(([x, y], i) => spiral(ctx, x, y, 22, SPIRAL[i >> 1], i % 2 ? -1 : 1));
+    const twin = i => i < 4 ? i : 4 + ((i - 4) >> 1);       // a place and its mirror share a colour
+    NODES.forEach((_, i) => {
+      const p = carpetPt(i), col = SPIRAL[twin(i) % 3];
+      if (NODES[i][0] === .5){ spiral(ctx, p[0], p[1], 14, col, 1); spiral(ctx, p[0], p[1], 14, col, -1); }   // on the axis a single spiral can't mirror: a pair
+      else spiral(ctx, p[0], p[1], 14, col, NODES[i][0] > .5 ? -1 : 1);
+    });
+    // where you are going: a patch of purple, ringed by the line you came along
+    if (trip >= 0){
+      const d = carpetPt(TRIPS[trip][1]), k = lastEdge()[2];
+      ctx.fillStyle = PATCH; ctx.beginPath(); ctx.arc(d[0], d[1], 26, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = LINE[k]; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(d[0], d[1], 34, 0, 6.29); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // ---------- one place to one place ----------
+  function threads(ctx){
+    if (!looked) return;
+    ctx.save(); ctx.strokeStyle = C.lamp; ctx.lineWidth = 1.5; ctx.globalAlpha = .7; ctx.setLineDash([4, 6]);
+    NODES.forEach((_, i) => { const p = cityPt(i), q = carpetPt(i); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); });
+    ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.fillStyle = C.lamp;
+    NODES.forEach((_, i) => { const p = cityPt(i); ctx.beginPath(); ctx.arc(p[0], p[1], 7, 0, 6.29); ctx.fill(); });
+    ctx.restore();
+  }
+
+  // ---------- the oracle's two labels ----------
+  const LABEL = {
+    1: { carpet: '上帝赐予的形状', city: '近似的影像' },
+    2: { carpet: '近似的影像', city: '宇宙真正的地图' }
+  };
+  function labels(ctx){
+    if (!oracle) return;
+    const l = LABEL[oracle];
+    ctx.save(); ctx.font = '400 46px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tag = (text, x, y) => { const w = ctx.measureText(text).width + 36; ctx.fillStyle = C.sky; ctx.globalAlpha = .88; ctx.fillRect(x - w / 2, y - 36, w, 72); ctx.globalAlpha = 1; ctx.strokeStyle = C.chalk; ctx.lineWidth = 1.5; ctx.strokeRect(x - w / 2, y - 36, w, 72); ctx.fillStyle = C.ink; ctx.fillText(text, x, y); };
+    tag(l.carpet, CARPET.x + CARPET.w / 2, CARPET.y - BAND - 50);
+    tag(l.city, CITY.x + CITY.w / 2, 120);
+    ctx.restore();
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    city(ctx, t); carpet(ctx); threads(ctx); labels(ctx);
+    ctx.save(); ctx.font = '700 48px ' + C.display; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+    ctx.fillStyle = C.ink; ctx.fillText('埃乌多西亚', W - 50, 30); ctx.restore();
+  }
+
+  // ---------- page ----------
+  const CAP = {
+    start: () => '埃乌多西亚往上、往下两头长，满是弯弯曲曲的小巷、台阶、死胡同和棚屋。城里收着一块地毯，据说能让你看到城真实的形态。乍一看，两样毫不相像。',
+    look: () => '认真看：地毯的每一处都对得上城里的某一处，整座城都在图案里，连比例和顺序都对。刚才是来来往往的人群让你看走了眼。',
+    lost: () => '你在埃乌多西亚迷了路。专心看地毯：你要找的街，在一条' + LINE_NAME[lastEdge()[2]] + '的线上；它环绕着的那片紫，就是你要去的地方。城里同一条路亮了起来。',
+    oracle1: () => '有人问先知，地毯和城是什么关系。先知说：其中一个有上帝赐予的形状，星空和行星的轨道；另一个像所有人造的东西一样，是前者近似的影像。很长时间里，占卜的人都认定地毯是神的那一个。',
+    oracle2: () => '可用同样的方式，也能得出相反的结论：宇宙真正的地图就是埃乌多西亚这座城，一片不成形状的污斑，曲折的街，灰土里塌成一堆的房子，火，黑暗里的尖叫。'
+  };
+  function ui(){
+    document.getElementById('caption').textContent = CAP[lastCap]();
+    document.getElementById('moral').textContent = oracle
+      ? '先知说了一个是原样、一个是近似，没说是哪一个。两张标签换了位置，画上一笔都没动。'
+      : trip >= 0
+        ? '每个居民都拿地毯上不变的图形，去对照自己心里的城，在里面找解愁的答案、自己一生的故事和命运的转折。'
+        : looked ? '一处对一处，连比例和顺序都对。' : '乍看上去，城跟地毯毫不相像。';
+  }
+
+  function lookHard(){ looked = true; lastCap = 'look'; }
+  function getLost(){ trip = (trip + 1) % TRIPS.length; lastCap = 'lost'; }
+  function askOracle(){ oracle = oracle === 1 ? 2 : 1; lastCap = 'oracle' + oracle; }
+
+  const cv = document.getElementById('c');
+  document.getElementById('look').addEventListener('click', () => { lookHard(); ui(); st.redraw(); });
+  document.getElementById('lost').addEventListener('click', () => { getLost(); ui(); st.redraw(); });
+  document.getElementById('oracle').addEventListener('click', () => { askOracle(); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__eudoxia = { W, H, CITY, CARPET, BAND, NODES, EDGES, TRIPS, LINE, PATCH, CROWD, STREET, SHACK, SPIRAL, route, carpetPt, cityPt,
+    colours: { lamp: C.lamp, ink: C.ink, sky: C.sky },
+    get looked(){ return looked; }, get trip(){ return trip; }, get oracle(){ return oracle; } };
+})();
+</script>
+</body>
+</html>
