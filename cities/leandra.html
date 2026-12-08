@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>莱安德拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与名字 · 之二 · 读到的第 28 座</p>
+    <h1>莱安德拉</h1>
+    <p class="lede">护着莱安德拉的神灵有两种，都小得肉眼看不见，多得数不清。一种住在门口、衣架和伞筒边，搬家的时候跟着交出钥匙的人家走；另一种住在厨房，炊具底下、壁炉罩里、放扫帚的储藏间，人家搬走了，它们留下来陪下一家。它们常在一处散步、议论家事，排成一行，你分不出谁是哪一种。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一所房子的剖面：左边是门厅，有门、一个衣架和一个伞筒；右边是厨房，有炉灶和锅、壁炉罩、放扫帚的储藏间；天花板下面走着一根暖气管道，屋顶的边是飞檐；屋外右边是杂草和一个生锈的罐头盒。门口、衣架和伞筒边站着六个很小的人形，厨房里也站着六个，十二个画得一模一样。点一个，听它说什么。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="move" type="button">搬家</button>
+    <button id="line" type="button">让它们排成一行</button>
+    <button id="night" type="button">夜里竖起耳朵听</button>
+    <button class="primary" id="rebuild" type="button">把房子拆了</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-08 21:52，12-09 凌晨做的，动手前回原章核过一遍。两种神灵、各住在哪儿、搬家时谁走谁留，照书：跟着住户走的那种住在门口、衣架、伞筒边，留下的那种住在厨房的炊具底下、壁炉罩里、放扫帚的储藏间。房子盖起来以前它们就在杂草丛、生锈的罐头盒里；拆了盖一座五十户的楼，它们的数目也跟着长，分别住进五十个厨房，照书；每个厨房正好一个、每户门口一个，是我定的。排成一行分不出、新来的穿墙而来、一个说走的时候要把莱安德拉一起带走、另一个说对方是不速之客，照书。它们提起太公、曾祖母、曾叔公，提起这片地方当年什么样，想孩子们长大、想房子落到会持家的人手里，这几个题目是书里的；每一句具体说什么，是我编的。夜里的话也是我编的，书里只说你会听到低声谈话、彼此插话、发怒、嘲弄，夹着讥讽的、强抑的笑声。书里说它们小得肉眼看不见，这里只好画得看得见。没画：衰败的宫殿里傲气的守护神、铁皮破屋里火气大的那几个。</p>
+
+  <nav class="cities"><a href="./eudoxia.html">← 埃乌多西亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: two kinds of tiny gods, one that leaves with the family and one that stays with the
+  // house. They are drawn with exactly the same strokes; only moving day shows which is which.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const GODINK = '#efe3c4', S = .72;                     // every god, either kind, is this figure at this size
+  const FAM = ['#c0533c', '#3f8f8a', '#d9a441', '#7a6fb0'];  // a family's coat and umbrella
+  const RUST = '#8a4b2a', WEED = '#5f7a4a', WALL = '#6f6a62', FLOOR = '#2f2d2a', PIPE = '#b07a4a';
+  const GROUND = 820, PIPE_Y = 420;
+
+  // Where they live. The book's places; the exact spots are mine.
+  const ZHAI_SPOTS = [[345, 820], [378, 820], [430, 621], [470, 621], [585, 742], [615, 742]];     // door, coat rack, umbrella stand
+  const SHOU_SPOTS = [[925, 700], [1035, 700], [955, 600], [1005, 600], [1195, 820], [1245, 820]]; // pots, chimney hood, broom closet
+  const WEED_SPOTS = [[560, 820], [660, 820], [790, 812], [930, 820], [1060, 812], [1160, 820]];   // after the house is gone
+  const CANS = [790, 1060];
+  // The order they stand in on the pipe: fixed once, kinds mixed.
+  const LINE_ORDER = (() => { const r = SC.rng(1108), a = [...Array(12).keys()];
+    for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })();
+  const FLAT = { x0: 300, y0: 160, w: 100, h: 132, cols: 10, rows: 5 };
+  const flatBox = j => ({ x: FLAT.x0 + (j % FLAT.cols) * FLAT.w, y: FLAT.y0 + Math.floor(j / FLAT.cols) * FLAT.h, w: FLAT.w, h: FLAT.h });
+
+  // What they say. The subjects are the book's; every sentence is mine.
+  const ANCESTORS = ['太公是撑船的，我们跟着他从下游上来。', '曾祖母会算账，一家人搬了四回，账本一直带着。', '曾叔公在别处开过染坊，他的袖口到现在还是蓝的。', '太公那辈人睡觉都不脱鞋，随时要走。'];
+  const ZHAI_FUTURE = '等这家的孩子们长大，一个个都会立业成家。';
+  const OLD_PLACE = ['这一片从前是菜园子，后来填了沟、砌了墙，全给糟蹋了。', '那时候从这扇窗还看得见河。', '原先这儿有一棵桑树，根还在灶台底下。'];
+  const SHOU_FUTURE = '这房子要是落到会持家的人手里，会是另一个样子。';
+  const NIGHT = [
+    '「太公那年从海边搬来，箱子里装的全是——」「——全是这条街上没有的东西。这里从前是一片菜园子，你们没见过。」（一阵强抑的笑）',
+    '「等这家的老二长大，准能自己开个铺子。」「开铺子？这房子要是落到会过日子的人手里，厨房该朝南开。」「谁问你厨房了。」',
+    '「曾祖母说过，人走到哪儿，家就在哪儿。」「说得好听。钥匙都交了。」（有人嗤地笑了一声，又憋回去）',
+    '「曾叔公那会儿——」「那会儿河还没填。」「我说的是曾叔公！」「我说的是河。」',
+    '「你们早晚得走。」「走的时候莱安德拉跟我们一起走。」「莱安德拉在灶台底下，搬不动。」（两边都笑了，压着声音）'
+  ];
+
+  let mode = 'house', fam = 0, shouGen = 0, lined = false, night = false, nightN = -1, talked = false;
+  let flatFam = [], flatCursor = 0, lastCap = 'start';
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+
+  // Everyone's place, derived from the state every time. kind: 'zhai' goes with the family, 'shou' stays.
+  function layout(){
+    const gods = [];
+    if (mode === 'house'){
+      ZHAI_SPOTS.forEach(([x, y], k) => gods.push({ id: 'z' + fam + '-' + k, kind: 'zhai', fam, x, y }));
+      SHOU_SPOTS.forEach(([x, y], k) => gods.push({ id: 's' + shouGen + '-' + k, kind: 'shou', x, y }));
+      if (lined) LINE_ORDER.forEach((g, i) => { gods[g].x = 380 + i * 72; gods[g].y = PIPE_Y - 8; });
+    } else if (mode === 'ruin'){
+      WEED_SPOTS.forEach(([x, y], k) => gods.push({ id: 's' + shouGen + '-' + k, kind: 'shou', x, y }));
+    } else {
+      for (let j = 0; j < 50; j++){
+        const b = flatBox(j);
+        gods.push({ id: 'f' + j + '-' + flatFam[j], kind: 'zhai', fam: flatFam[j], flat: j, x: b.x + 30, y: b.y + b.h });
+        gods.push({ id: (j < 6 ? 's' + shouGen + '-' + j : 'n' + j), kind: 'shou', flat: j, x: b.x + 76, y: b.y + b.h - 30 });
+      }
+    }
+    return gods;
+  }
+
+  // ---------- drawing ----------
+  function god(ctx, g, i, t){
+    const dy = (st && st.reduce) ? 0 : 2 * Math.sin(t * 2 + i * .7);   // same for either kind
+    SC.figure(ctx, GODINK, g.x, g.y + dy, S);
+  }
+
+  // The inside of the house goes down first, then the labels, then the walls and the things they point at.
+  function inside(ctx){ ctx.fillStyle = FLOOR; ctx.fillRect(300, 380, 1000, GROUND - 380); }
+  function house(ctx){
+    ctx.strokeStyle = WALL; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(250, 390); ctx.lineTo(800, 180); ctx.lineTo(1350, 390); ctx.stroke();      // eaves
+    ctx.lineWidth = 6; ctx.strokeRect(300, 380, 1000, GROUND - 380);
+    ctx.beginPath(); ctx.moveTo(760, 380); ctx.lineTo(760, 640); ctx.stroke();                              // partition with a doorway
+    ctx.fillStyle = PIPE; ctx.fillRect(320, PIPE_Y - 6, 960, 10);                                         // heating pipe
+    ctx.fillStyle = '#4a3a2c'; ctx.fillRect(296, 650, 12, 170);                                          // front door
+    // coat rack and umbrella stand, with this family's coat and umbrella
+    ctx.strokeStyle = WALL; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(450, 620); ctx.lineTo(450, GROUND); ctx.moveTo(420, 622); ctx.lineTo(480, 622); ctx.stroke();
+    ctx.fillStyle = FAM[fam % FAM.length]; ctx.fillRect(436, 630, 28, 70);
+    ctx.fillStyle = WALL; ctx.fillRect(578, 744, 44, 76);
+    ctx.strokeStyle = FAM[fam % FAM.length]; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(600, 744); ctx.lineTo(606, 690); ctx.stroke();
+    // kitchen: stove and pots, chimney hood, broom closet
+    ctx.fillStyle = WALL; ctx.fillRect(900, 700, 160, GROUND - 700);
+    ctx.fillStyle = '#3d3934'; ctx.fillRect(950, 676, 30, 24); ctx.fillRect(1000, 682, 26, 18);
+    ctx.fillStyle = WALL; ctx.beginPath(); ctx.moveTo(930, 520); ctx.lineTo(1030, 520); ctx.lineTo(1070, 600); ctx.lineTo(890, 600); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = WALL; ctx.lineWidth = 4; ctx.strokeRect(1160, 560, 120, GROUND - 560);
+  }
+
+  function weeds(ctx, x0, x1){
+    ctx.strokeStyle = WEED; ctx.lineWidth = 3;
+    const r = SC.rng(Math.round(x0));
+    for (let x = x0; x < x1; x += 14){ const h = 14 + r() * 26;
+      ctx.beginPath(); ctx.moveTo(x, GROUND); ctx.lineTo(x - 5 + r() * 10, GROUND - h); ctx.stroke(); }
+  }
+  function can(ctx, x){ ctx.fillStyle = RUST; ctx.fillRect(x - 22, GROUND - 26, 44, 26); }
+
+  function flats(ctx){
+    ctx.fillStyle = FLOOR; ctx.fillRect(FLAT.x0, FLAT.y0, FLAT.w * FLAT.cols, FLAT.h * FLAT.rows);
+    for (let j = 0; j < 50; j++){
+      const b = flatBox(j);
+      ctx.strokeStyle = WALL; ctx.lineWidth = 3; ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = WALL; ctx.fillRect(b.x + 60, b.y + b.h - 30, 34, 30);            // a kitchen in every flat
+      ctx.fillStyle = FAM[flatFam[j] % FAM.length]; ctx.fillRect(b.x + 6, b.y + b.h - 50, 10, 50);   // its door
+    }
+  }
+
+  function labels(ctx){
+    SC.annotate(ctx, [
+      { at: [520, 300], text: '飞檐', lx: 400, ly: 230 },
+      { at: [1240, 420], text: '暖气管道', lx: 1440, ly: 340 },
+      { at: [302, 740], text: '门口', lx: 190, ly: 700 },
+      { at: [450, 650], text: '衣架', lx: 450, ly: 500 },
+      { at: [600, 760], text: '伞筒', lx: 640, ly: 560 },
+      { at: [965, 690], text: '炊具', lx: 830, ly: 640 },
+      { at: [980, 560], text: '壁炉罩', lx: 980, ly: 470 },
+      { at: [1220, 620], text: '储藏间', lx: 1220, ly: 480 },
+      { at: [1470, 800], text: '杂草和罐头盒', lx: 1470, ly: 700 }
+    ], { size: 34 });
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#26241f'; ctx.fillRect(0, GROUND, W, H - GROUND);
+    if (mode === 'house'){ inside(ctx); labels(ctx); house(ctx); weeds(ctx, 1390, 1560); }
+    else if (mode === 'ruin'){ weeds(ctx, 300, 1300); weeds(ctx, 1390, 1560); }
+    else { flats(ctx); weeds(ctx, 1390, 1560); }
+    const gods = layout();
+    gods.forEach((g, i) => god(ctx, g, i, t));
+    if (mode === 'ruin') CANS.forEach(x => can(ctx, x));      // the cans go over whoever is hiding in them
+    can(ctx, 1470);
+    if (night){ ctx.save(); ctx.globalAlpha = .45; ctx.fillStyle = '#05070c'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    ctx.save(); ctx.font = '700 48px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.ink; ctx.fillText('莱安德拉', W / 2, mode === 'flats' ? 100 : 120); ctx.restore();
+  }
+
+  // ---------- page ----------
+  const nth = n => '第' + (n + 1) + '户';
+  function says(g){
+    if (g.kind === 'zhai')
+      return '一个小神说：「' + ANCESTORS[g.fam % ANCESTORS.length] + ZHAI_FUTURE + '我们是这座城的魂。哪天我们走了，会把莱安德拉一起带走。」';
+    const k = Number(String(g.id).split('-')[1] || g.flat || 0);
+    return '一个小神说：「' + OLD_PLACE[k % OLD_PLACE.length] + '跟着人家来的那些，是不速之客。真正的莱安德拉是我们的：他们来以前我们就在，他们走了我们还在。' + SHOU_FUTURE + '」';
+  }
+  const CAP = {
+    start: '一所房子。门口、衣架和伞筒边住着一种小神，厨房的炊具底下、壁炉罩里、储藏间里住着另一种。画出来它们一模一样。',
+    lined: '让它们在暖气管道上排成一行：你分不出谁是哪一类。',
+    unlined: '散开，各回各处。',
+    ruin: '房子拆了。跟着人家的那些，早随人家走了；厨房里那几个还在，躲进杂草丛、生锈的罐头盒里。房子盖起来以前，它们就住在这儿。',
+    flats: '原地盖起一座能住五十户人家的楼。守着厨房的那种，数目跟着长了，五十个厨房里各有一个。'
+  };
+
+  function ui(){
+    document.getElementById('caption').textContent = CAP[lastCap] || lastCap;
+    document.getElementById('moral').textContent = talked
+      ? '莱安德拉的实质，就是它们永远争辩不休的题目。'
+      : '它们一起在飞檐和暖气管道上散步，对这一家的事说长道短，吵起来容易，也能相安无事好几年。';
+    const line = document.getElementById('line');
+    line.disabled = mode !== 'house'; line.textContent = lined ? '散开' : '让它们排成一行';
+    const rb = document.getElementById('rebuild');
+    rb.textContent = mode === 'house' ? '把房子拆了' : mode === 'ruin' ? '盖一座五十户的楼' : '（楼盖好了）';
+    rb.disabled = mode === 'flats';
+  }
+
+  function moveOut(){
+    night = false;
+    if (mode === 'house'){
+      lined = false;
+      lastCap = nth(fam) + '交出钥匙搬走了。门口、衣架、伞筒边那几个跟着他们走了；厨房里那几个留下来，看着' + nth(fam + 1) + '的小神穿墙进来。';
+      fam++;
+    } else if (mode === 'flats'){
+      const j = flatCursor; flatCursor = (flatCursor + 7) % 50;
+      lastCap = '楼里第 ' + (j + 1) + ' 号那户搬走了，跟着他们的小神也走了；那户厨房里的还在，等下一家。';
+      flatFam[j]++;
+    } else lastCap = '这里还没有人家可搬。';
+  }
+
+  function rebuild(){
+    night = false; lined = false;
+    if (mode === 'house'){ mode = 'ruin'; lastCap = 'ruin'; }
+    else if (mode === 'ruin'){ mode = 'flats'; flatFam = Array.from({ length: 50 }, (_, j) => fam + 1 + j); lastCap = 'flats'; }
+  }
+
+  function listen(){
+    night = true; talked = true; nightN = (nightN + 1) % NIGHT.length;
+    lastCap = NIGHT[nightN] + ' 夜里竖起耳朵，能听见它们在屋里低声说话、彼此插话、发怒、嘲弄。';
+  }
+
+  const cv = document.getElementById('c');
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    let best = null, bd = 26;
+    layout().forEach(g => { const d = Math.hypot(g.x - x, g.y - 12 - y); if (d < bd){ bd = d; best = g; } });
+    if (best){ lastCap = says(best); talked = true; }
+    ui(); st.redraw();
+  });
+  document.getElementById('move').addEventListener('click', () => { moveOut(); ui(); st.redraw(); });
+  document.getElementById('line').addEventListener('click', () => { if (mode !== 'house') return; lined = !lined; night = false; lastCap = lined ? 'lined' : 'unlined'; ui(); st.redraw(); });
+  document.getElementById('night').addEventListener('click', () => { listen(); ui(); st.redraw(); });
+  document.getElementById('rebuild').addEventListener('click', () => { rebuild(); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__leandra = { W, H, S, GODINK, FAM, GROUND, PIPE_Y, ZHAI_SPOTS, SHOU_SPOTS, WEED_SPOTS, NIGHT, flatBox, layout,
+    get mode(){ return mode; }, get fam(){ return fam; }, get lined(){ return lined; }, get night(){ return night; } };
+})();
+</script>
+</body>
+</html>
