@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>多罗泰亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与欲望 · 之一 · 读到的第 3 座</p>
+    <h1>多罗泰亚</h1>
+    <p class="lede">描述多罗泰亚有两种办法。一种是数：四座铝质的塔楼，七道城门，门口是弹簧拉起的吊桥，河水流进四条绿色的运河，把城分成九个区，每区三百所房屋、七百个烟囱；姑娘都嫁到别的区去，两家父母交换各自独有的货物。另一种是像带我去那里的赶骆驼的人那样，讲一个早上。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一座方城的平面图：外面一圈护城河，四个角上是四座银灰色的铝质塔楼，城墙上开着七道门，每道门前一座吊桥；一条河从左上方流进来，接上四条绿色的运河，两条竖的、两条横的，把城分成三乘三九个区。每个区里排着一片小房子，有三个区写着它们的货物：香柠檬、鲟鱼子、紫水晶，另外六个区只写着省略号。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="count" type="button">数着说</button>
+    <button id="morning" type="button">讲那天早上</button>
+    <button id="later" type="button">后来</button>
+    <button id="back" type="button">往前推一代</button>
+    <button id="fwd" type="button">往后推一代</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-04 00:41，12-10 凌晨做的，动手前回原章核过一遍。四座铝质塔楼、七道城门和弹簧吊桥、四条绿色运河、九个区、每区三百所房屋七百个烟囱、姑娘嫁到别区、两家交换各自独有的货物、由此推出城的过去现在将来，照书。书里点了名的货物只有三样：香柠檬、鲟鱼子、紫水晶，后面是破折号，所以另外六个区只写省略号；哪样货归哪个区、门开在墙的哪一段、运河怎么画，是我定的。每一代谁家的姑娘嫁到哪个区，是我用一个固定的种子排的：每个区都嫁出去、也都娶进来，没有嫁在本区的；同一代推几遍都一样，往前推是过去，往后推是将来。那个早上照书：很年轻、赶集的人、女人一口好看的牙齿直直地看着他的眼睛、三个士兵在高台上吹小号、车轮、彩旗；画法是我定的，女人的牙齿和眼睛没画出来。「后来」那一格照书的最后一句：他的目光又回到荒漠和商队车路上，而他现在知道，这只是那个早上为他打开的许多条路里的一条。别的路通到哪儿，书里没说，这里也不说。</p>
+
+  <nav class="cities"><a href="./leandra.html">← 莱安德拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: one city told two ways. Counted, it is a plan you can run forward and back like a
+  // ledger: who marries into which district, generation after generation. Told as one morning, it
+  // is a crowd, three trumpets and flags. And the morning, looked back on, was a fork with many roads.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const CITY = { x0: 470, y0: 170, x1: 1130, y1: 830 };
+  const CANAL_X = [690, 910], CANAL_Y = [390, 610], CANAL_W = 22;
+  const MOAT = 30;
+  const ALU = '#c3c8cf', CANAL = '#4f8a5a', WATER = '#2e4c5e', GROUND = '#3a3429', WALL = '#8d8576',
+        HOUSE = '#6b6252', BRIDGE = '#7a5a3a', NOGOOD = '#77716a';
+  const TOWERS = [[CITY.x0, CITY.y0], [CITY.x1, CITY.y0], [CITY.x0, CITY.y1], [CITY.x1, CITY.y1]];
+  // Seven gates: side and position along it. Which stretch of wall each sits on is mine.
+  const GATES = [['top', 580], ['top', 1020], ['bottom', 580], ['bottom', 800], ['left', 280], ['left', 720], ['right', 500]];
+  // The three goods the book names; the dash after them is six more it doesn't.
+  const GOODS = [
+    { name: '香柠檬', color: '#d9c441' }, null, null,
+    null, { name: '鲟鱼子', color: '#a7b0b8' }, null,
+    null, null, { name: '紫水晶', color: '#9a6cc4' }
+  ];
+  const bands = (a, cuts, b) => { const e = [a, ...cuts.flatMap(c => [c - CANAL_W / 2, c + CANAL_W / 2]), b];
+    return [0, 1, 2].map(i => [e[i * 2], e[i * 2 + 1]]); };
+  const XB = bands(CITY.x0, CANAL_X, CITY.x1), YB = bands(CITY.y0, CANAL_Y, CITY.y1);
+  const district = d => { const [x0, x1] = XB[d % 3], [y0, y1] = YB[Math.floor(d / 3)];
+    return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 }; };
+  const goodColor = d => GOODS[d] ? GOODS[d].color : NOGOOD;
+
+  // Who marries into which district in generation g (0 = now, below 0 = the past). A fixed seed per
+  // generation, so the ledger gives the same answer every time; nobody marries inside her own district.
+  function brides(g){
+    const r = SC.rng(1104 * 31 + g * 977 + 7);
+    for (;;){
+      const p = [...Array(9).keys()];
+      for (let i = 8; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
+      if (p.every((v, i) => v !== i)) return p;
+    }
+  }
+
+  // The morning. Everyone's spot is fixed; the motion is only flags, wheels and a little bob.
+  const SKY = '#e9dcbc', SAND = '#c9a66b', ROAD = '#b08a52', TOWNWALL = '#b59f7a', SOLDIER = '#7a2e2e', BRASS = '#d4a73a';
+  const HORIZON = 560;
+  const CROWD = (() => { const r = SC.rng(1104), out = [], cols = ['#3f5f8a', '#8a3f3f', '#5f7a4a', '#7a5f8a', '#8a6a3a', '#3a6f6f'];
+    for (let i = 0; i < 26; i++){ const y = 590 + r() * 190, spread = 90 + (y - 580) * .9;
+      out.push({ x: 800 + (r() * 2 - 1) * spread, y, c: cols[i % cols.length], s: .9 + (y - 580) / 400 }); }
+    return out; })();
+  const SOLDIERS = [[520, 250], [580, 250], [640, 250]];
+  const PLATFORM = { x0: 490, x1: 670, y: 250 };
+  const FLAGS = [300, 420, 760, 840, 960, 1060, 1300, 1380].map((x, i) => ({ x, c: ['#c0533c', '#3f8f8a', '#d9a441', '#7a6fb0'][i % 4] }));
+  const CARTS = [[610, 700], [990, 660], [930, 790]];
+  const ME = [800, 830];
+  // The roads that morning opened. Index 0 is the one he took: back to the desert and the caravans.
+  const ROADS = [[0, 640], [0, 930], [420, 470], [700, 540], [800, 500], [900, 540], [1190, 470], [1600, 700], [1600, 960]];
+
+  let mode = 'count', gen = 0, seenMorning = false, visited = new Set([0]), lastCap = 'start', roadPicked = -1;
+  let st = null;
+  const clock = () => (st && st.reduce) ? 0 : performance.now() / 1000;
+
+  // ---------- the counted city ----------
+  function plan(ctx){
+    // a river from off the edge into the moat, and the moat
+    ctx.strokeStyle = WATER; ctx.lineWidth = 26; ctx.lineCap = 'butt';
+    ctx.beginPath(); ctx.moveTo(0, 330); ctx.quadraticCurveTo(300, 150, CANAL_X[0], CITY.y0 - MOAT); ctx.stroke();
+    ctx.fillStyle = WATER; ctx.fillRect(CITY.x0 - MOAT, CITY.y0 - MOAT, CITY.x1 - CITY.x0 + 2 * MOAT, CITY.y1 - CITY.y0 + 2 * MOAT);
+    ctx.fillStyle = GROUND; ctx.fillRect(CITY.x0, CITY.y0, CITY.x1 - CITY.x0, CITY.y1 - CITY.y0);
+    // four green canals: two across, two down
+    ctx.fillStyle = CANAL;
+    CANAL_X.forEach(x => ctx.fillRect(x - CANAL_W / 2, CITY.y0, CANAL_W, CITY.y1 - CITY.y0));
+    CANAL_Y.forEach(y => ctx.fillRect(CITY.x0, y - CANAL_W / 2, CITY.x1 - CITY.x0, CANAL_W));
+    // nine districts of little houses, and each one's goods
+    for (let d = 0; d < 9; d++){
+      const b = district(d);
+      ctx.fillStyle = HOUSE;
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++)
+        ctx.fillRect(b.x0 + 22 + i * ((b.x1 - b.x0 - 44) / 6), b.y0 + 20 + j * 30, 16, 14);
+      ctx.fillStyle = goodColor(d);
+      ctx.beginPath(); ctx.arc(b.cx, b.y1 - 52, 13, 0, 6.29); ctx.fill();
+      ctx.save(); ctx.font = '400 34px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.ink; ctx.fillText(GOODS[d] ? GOODS[d].name : '……', b.cx, b.y1 - 20); ctx.restore();
+    }
+    // walls, seven gates with their drawbridges, four aluminium towers
+    ctx.strokeStyle = WALL; ctx.lineWidth = 8; ctx.strokeRect(CITY.x0, CITY.y0, CITY.x1 - CITY.x0, CITY.y1 - CITY.y0);
+    GATES.forEach(g => gate(ctx, g));
+    TOWERS.forEach(([x, y]) => { ctx.fillStyle = ALU; ctx.beginPath(); ctx.arc(x, y, 26, 0, 6.29); ctx.fill(); });
+  }
+  function gatePos([side, p]){
+    if (side === 'top') return { x: p, y: CITY.y0, dx: 0, dy: -1 };
+    if (side === 'bottom') return { x: p, y: CITY.y1, dx: 0, dy: 1 };
+    if (side === 'left') return { x: CITY.x0, y: p, dx: -1, dy: 0 };
+    return { x: CITY.x1, y: p, dx: 1, dy: 0 };
+  }
+  function gate(ctx, g){
+    const q = gatePos(g), long = MOAT + 4, half = 13;
+    ctx.fillStyle = BRIDGE;
+    if (q.dx === 0) ctx.fillRect(q.x - half, Math.min(q.y, q.y + q.dy * long), 2 * half, long);
+    else ctx.fillRect(Math.min(q.x, q.x + q.dx * long), q.y - half, long, 2 * half);
+    // the spring that lifts it
+    ctx.strokeStyle = '#e0d2b0'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let k = 0; k <= 6; k++){
+      const t = k / 6 * long, w = (k % 2 ? 7 : -7);
+      const x = q.x + q.dx * t + (q.dx === 0 ? w : 0), y = q.y + q.dy * t + (q.dy === 0 ? w : 0);
+      k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.stroke();
+  }
+  function marriages(ctx){
+    [...visited].sort((a, b) => a - b).forEach(g => {
+      if (g === gen) return;
+      arcs(ctx, g, .18, 2);
+    });
+    arcs(ctx, gen, 1, 4);
+  }
+  function arcs(ctx, g, alpha, lw){
+    const p = brides(g);
+    ctx.save(); ctx.globalAlpha = alpha; ctx.lineWidth = lw;
+    p.forEach((to, from) => {
+      const a = district(from), b = district(to), mx = (a.cx + b.cx) / 2 + (b.cy - a.cy) * .18, my = (a.cy + b.cy) / 2 - (b.cx - a.cx) * .18;
+      ctx.strokeStyle = goodColor(from);
+      ctx.beginPath(); ctx.moveTo(a.cx, a.cy); ctx.quadraticCurveTo(mx, my, b.cx, b.cy); ctx.stroke();
+      ctx.fillStyle = goodColor(from); ctx.beginPath(); ctx.arc(b.cx, b.cy, lw + 3, 0, 6.29); ctx.fill();
+    });
+    ctx.restore();
+  }
+  function planLabels(ctx){
+    SC.annotate(ctx, [
+      { at: [CITY.x1, CITY.y0], text: '铝质塔楼', lx: 1330, ly: 110 },
+      { at: [CITY.x1 + MOAT, 500], text: '城门和吊桥', lx: 1350, ly: 500 },
+      { at: [CANAL_X[1], 300], text: '绿色运河', lx: 1340, ly: 300 },
+      { at: [CITY.x1 - 20, 700], text: '每区三百所房屋', lx: 1350, ly: 700 },
+      { at: [CITY.x1 - 20, 720], text: '七百个烟囱', lx: 1350, ly: 760 }
+    ], { size: 42 });
+  }
+
+  // ---------- the morning ----------
+  function morning(ctx, t){
+    const reduce = st && st.reduce;
+    ctx.save();
+    ctx.fillStyle = SKY; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = SAND; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+    ctx.fillStyle = ROAD; ctx.beginPath(); ctx.moveTo(740, HORIZON); ctx.lineTo(860, HORIZON); ctx.lineTo(1100, H); ctx.lineTo(500, H); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = TOWNWALL; ctx.fillRect(160, 300, 1280, HORIZON - 300);
+    ctx.fillStyle = '#2f2a22'; ctx.beginPath(); ctx.moveTo(740, HORIZON); ctx.lineTo(740, 420); ctx.quadraticCurveTo(800, 360, 860, 420); ctx.lineTo(860, HORIZON); ctx.closePath(); ctx.fill();
+    [[330, 120], [1270, 120]].forEach(([x, y]) => { ctx.fillStyle = ALU; ctx.fillRect(x - 32, y, 64, HORIZON - y); });
+    // the high platform and three soldiers blowing trumpets
+    ctx.fillStyle = '#7d6a4c'; ctx.fillRect(PLATFORM.x0, PLATFORM.y, PLATFORM.x1 - PLATFORM.x0, 14);
+    SOLDIERS.forEach(([x, y], i) => {
+      SC.figure(ctx, SOLDIER, x, y, 1.2);
+      ctx.strokeStyle = BRASS; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(x + 6, y - 46); ctx.lineTo(x + 34, y - 58); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 34, y - 66); ctx.lineTo(x + 34, y - 50); ctx.stroke();
+    });
+    // flags
+    FLAGS.forEach((f, i) => {
+      const flap = reduce ? 0 : 8 * Math.sin(t * 3 + i);
+      ctx.strokeStyle = '#5a4a35'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(f.x, 300); ctx.lineTo(f.x, 210); ctx.stroke();
+      ctx.fillStyle = f.c; ctx.beginPath(); ctx.moveTo(f.x, 212); ctx.lineTo(f.x + 54, 228 + flap); ctx.lineTo(f.x, 246); ctx.closePath(); ctx.fill();
+    });
+    // carts: wheels turning
+    CARTS.forEach(([x, y], i) => {
+      ctx.fillStyle = '#6b4a2a'; ctx.fillRect(x - 46, y - 40, 92, 26);
+      [x - 30, x + 30].forEach(wx => wheel(ctx, wx, y, reduce ? 0 : t * 2 + i));
+    });
+    // the crowd hurrying to market
+    CROWD.forEach((p, i) => SC.figure(ctx, p.c, p.x, p.y + (reduce ? 0 : 2 * Math.sin(t * 4 + i)), p.s));
+    // him, very young, at the edge of the road
+    SC.figure(ctx, '#2a2a2a', ME[0], ME[1], 1.5);
+    ctx.restore();
+  }
+  function wheel(ctx, x, y, a){
+    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, 16, 0, 6.29); ctx.stroke();
+    ctx.lineWidth = 2; ctx.beginPath();
+    for (let k = 0; k < 3; k++){ const q = a + k * Math.PI / 3; ctx.moveTo(x - 16 * Math.cos(q), y - 16 * Math.sin(q)); ctx.lineTo(x + 16 * Math.cos(q), y + 16 * Math.sin(q)); }
+    ctx.stroke();
+  }
+  function morningLabels(ctx){
+    SC.annotate(ctx, [
+      { at: [580, 200], text: '三个士兵吹小号', lx: 580, ly: 90 },
+      { at: [1060, 225], text: '彩旗', lx: 1080, ly: 120 },
+      { at: [1020, 660], text: '车轮', lx: 1240, ly: 610 },
+      { at: [700, 680], text: '赶集的人', lx: 300, ly: 650 },
+      { at: [1270, 300], text: '铝质塔楼', lx: 1440, ly: 200 },
+      { at: [815, 790], text: '很年轻的他', lx: 1150, ly: 800 }
+    ], { size: 42, color: '#2a2418', line: '#5a4a35' });
+  }
+
+  // ---------- later ----------
+  function roads(ctx){
+    ROADS.forEach(([x, y], i) => {
+      ctx.save();
+      if (i === 0){ ctx.strokeStyle = '#4a2f14'; ctx.lineWidth = 10; ctx.setLineDash([]); }
+      else { ctx.strokeStyle = '#4a3f30'; ctx.lineWidth = 3; ctx.setLineDash([14, 12]); ctx.globalAlpha = i === roadPicked ? .9 : .55; }
+      ctx.beginPath(); ctx.moveTo(ME[0], ME[1] - 30); ctx.lineTo(x, y); ctx.stroke();
+      ctx.restore();
+    });
+    // a caravan going off along his road
+    for (let k = 0; k < 4; k++){ const f = .45 + k * .13, x = ME[0] + (ROADS[0][0] - ME[0]) * f, y = ME[1] - 30 + (ROADS[0][1] - ME[1] + 30) * f;
+      ctx.fillStyle = '#6b4a2a'; ctx.beginPath(); ctx.ellipse(x, y - 14, 18, 10, 0, 0, 6.29); ctx.fill(); }
+    SC.annotate(ctx, [{ at: [140, 668], text: '荒漠和商队车路', lx: 250, ly: 560 }], { size: 42, color: '#2a2418', line: '#5a4a35' });
+  }
+
+  function draw(ctx, t){
+    t = t == null ? clock() : t;
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    if (mode === 'count'){
+      planLabels(ctx); plan(ctx); marriages(ctx);
+      ctx.save(); ctx.font = '700 48px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.ink; ctx.fillText('多罗泰亚', 200, 90); ctx.restore();
+    } else {
+      morning(ctx, t);
+      if (mode === 'morning') morningLabels(ctx);
+      else { ctx.save(); ctx.globalAlpha = .55; ctx.fillStyle = SKY; ctx.fillRect(0, 0, W, H); ctx.restore(); roads(ctx); }
+    }
+  }
+
+  // ---------- page ----------
+  const genName = g => g === 0 ? '现在这一代' : g < 0 ? (-g) + ' 代以前' : g + ' 代以后';
+  function genCap(){
+    const p = brides(gen), named = [0, 4, 8].map(d => GOODS[d].name + '那一区的姑娘嫁去第 ' + (p[d] + 1) + ' 区');
+    return genName(gen) + '：九个区的姑娘都嫁到别的区，每区嫁出去一家、娶进来一家，两家父母交换各自独有的货物。' + named.join('，') + '；另外六区的货物，书里没说。';
+  }
+  const CAP = {
+    start: '四座铝质塔楼，七道城门，四条绿色运河，九个区，每区三百所房屋、七百个烟囱。按婚嫁的规矩往前推、往后推，城的过去和将来都推得出来。',
+    morning: '「我很年轻时来到这里。那天早上，许多人匆匆赶往集市，女人都长着一口漂亮的牙齿，直直地看着我的眼睛，三个士兵在高台上吹小号，到处是车轮，到处是彩旗。在那以前，我只知道荒漠和商队车路。」',
+    later: '后来的许多年，他的目光又回到荒漠和商队车路上。他现在知道，这只是那个早上为他打开的许多条路里的一条。',
+    recount: '数还是那些数：四座塔、七道门、九个区，往前往后都推得出来。那天早上不在任何一个数里。'
+  };
+  const MORAL = {
+    count: '照这个办法，就能推导出整座城的过去、现在和将来。',
+    morning: '那个早上让他觉得，这辈子没有比这更好的了。',
+    later: '他走回了荒漠。那个早上打开的路有许多条，他走的是其中一条。'
+  };
+
+  function ui(){
+    document.getElementById('caption').textContent = lastCap === 'gen' ? genCap() : (CAP[lastCap] || lastCap);
+    document.getElementById('moral').textContent = MORAL[mode];
+    ['back', 'fwd'].forEach(id => document.getElementById(id).disabled = mode !== 'count');
+    document.getElementById('later').disabled = !seenMorning;
+  }
+
+  function setMode(m){
+    if (m === 'later' && !seenMorning) return;
+    if (m === 'count') lastCap = seenMorning ? 'recount' : 'start';
+    else lastCap = m;
+    if (m === 'morning') seenMorning = true;
+    mode = m; roadPicked = -1;
+  }
+  function step(d){ if (mode !== 'count') return; gen += d; visited.add(gen); lastCap = 'gen'; }
+
+  const segDist = (px, py, [ax, ay], [bx, by]) => {
+    const vx = bx - ax, vy = by - ay, u = Math.max(0, Math.min(1, ((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy)));
+    return Math.hypot(px - ax - u * vx, py - ay - u * vy);
+  };
+  const cv = document.getElementById('c');
+  cv.addEventListener('click', e => {
+    if (mode !== 'later') return;
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    let best = -1, bd = 30;
+    ROADS.forEach((end, i) => { const d = segDist(x, y, [ME[0], ME[1] - 30], end); if (d < bd){ bd = d; best = i; } });
+    if (best < 0) return;
+    roadPicked = best;
+    lastCap = best === 0 ? '这一条他走了：回到荒漠，回到商队车路上，走了后来的许多年。'
+                         : '这一条那天早上也开着。他没走，所以说不出它通到哪儿。';
+    ui(); st.redraw();
+  });
+  document.getElementById('count').addEventListener('click', () => { setMode('count'); ui(); st.redraw(); });
+  document.getElementById('morning').addEventListener('click', () => { setMode('morning'); ui(); st.redraw(); });
+  document.getElementById('later').addEventListener('click', () => { setMode('later'); ui(); st.redraw(); });
+  document.getElementById('back').addEventListener('click', () => { step(-1); ui(); st.redraw(); });
+  document.getElementById('fwd').addEventListener('click', () => { step(1); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__dorothea = { W, H, CITY, CANAL_X, CANAL_Y, ALU, CANAL, GATES, GOODS, TOWERS, SOLDIERS, PLATFORM, FLAGS, CARTS, CROWD, ROADS, ME, BRASS,
+    brides, district, goodColor, gatePos,
+    get mode(){ return mode; }, get gen(){ return gen; }, get visited(){ return [...visited]; } };
+})();
+</script>
+</body>
+</html>
