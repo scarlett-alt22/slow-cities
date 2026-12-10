@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>奥利维亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与符号 · 之五 · 读到的第 21 座</p>
+    <h1>奥利维亚</h1>
+    <p class="lede">马可对可汗说：城市本身和描述它的词句不能混为一谈，可两者之间确实有关系。他要讲奥利维亚的繁华、勤劳和自由，就只能讲宫殿和孔雀、鞍具店和编席的妇女、夜里提灯的独木舟。可汗听着这些好话，心里浮起来的是另一些东西。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="三格并排的城：左边是镶金的宫殿、窗前的流苏软垫、庭院里转着的喷水嘴和一只开屏的白孔雀，上空淡淡罩着一层煤烟，墙根有一辆拖车把行人挤到墙上；中间是鞍具店、三个编席的妇女和一架被运河推着转的水车，后面淡淡叠着咬合的齿轮和一排做同一个动作的手；右边是夜里青色的河口，三条提灯的独木舟，船上的女人在唱歌，岸上淡淡有一队梦游似的人走向市郊，黑地方冒出一个「哈」。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="tell" type="button">照实说</button>
+    <button id="only" type="button">只要好的</button>
+    <button id="describe" type="button">描述这个洞</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-06 19:05，12-11 清晨做的，动手前回原章核过一遍。三处好话和各自唤起的东西照书：宫殿、窗前的流苏软垫、喷水嘴、开屏的白孔雀，对着城上空的煤粉和油烟、把行人挤到墙根的拖车；鞍具店、边说边笑编席的妇女、推磨坊水车的运河，对着铣床齿轮咬合、按预定的转速、千万只手千万次重复同一个动作；夜里提着灯、唱着歌划过青色河口的女人，对着每夜成队梦游似的涌向市郊的人、黑暗里爆出的大笑和随后的玩笑讥讽。只有好东西的奥利维亚是一个爬满苍蝇的黑洞、描述它还得借煤粉、车轮声、反复的动作、讥讽来比喻，最后一句，都照书。暗的那一面一开始就淡淡地画在好的底下、点一格才显出来，是我定的：书里说的是听的人心里立刻就想到了，不是马可后来补上的。三格怎么摆、颜色、苍蝇几只，是我定的；拖车、齿轮、梦游的人画成什么样也是我定的。</p>
+
+  <nav class="cities"><a href="./dorothea.html">← 多罗泰亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: every good word about Olivia is drawn with its dark side in the same stroke. Keep only
+  // the good half and there is no city left, just a hole with flies; and the only words that describe
+  // the hole are the dark ones. The lie is not in the words, it is in the things.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const PANELS = [{ x0: 60, x1: 553 }, { x0: 553, x1: 1047 }, { x0: 1047, x1: 1540 }];
+  const TOP = 150, BOT = 820;
+  // Bright half (what Marco says) and dark half (what the Khan hears), one style each.
+  const GILD = '#d8b24a', TASSEL = '#b04a5a', FOUNTAIN = '#8fc6d8', PEACOCK = '#f4f1ea',
+        SADDLE = '#8a5a32', WEAVER = '#c98a4a', MILL = '#5b7fa0',
+        CANOE = '#a8743a', LAMP = '#ffd77a', SINGER = '#e0c0a0', ESTUARY = '#1f3b45';
+  const SOOT = '#2b2824', CART = '#4a3a2a', SQUEEZED = '#8b8b8b',
+        GEAR = '#5d6166', HAND = '#9a9590', SLEEPER = '#6a7088', LAUGH = '#a9a9b8';
+  const HOLE = '#0b0a09', FLY = '#7d8460';
+  const WEAVERS = [[660, 700], [720, 700], [780, 700]];
+  const CANOES = [[1150, 610], [1290, 560], [1420, 640]];
+  const SLEEPERS = Array.from({ length: 9 }, (_, i) => [1110 + i * 44, 790 - (i % 2) * 6]);
+  const HANDS = Array.from({ length: 8 }, (_, i) => [600 + i * 54, 330]);
+  const GEARS = [[690, 300, 60, 12], [800, 300, 44, 9]];
+  const SMOKE = [[150, 210, 70], [250, 190, 90], [370, 205, 80], [470, 200, 60]];
+  const HOLE_C = { x: 800, y: 470, rx: 360, ry: 250 };
+  const FLIES = (() => { const r = SC.rng(1106), out = [];
+    for (let i = 0; i < 28; i++){ const a = r() * 6.283, d = Math.sqrt(r());
+      out.push({ x: HOLE_C.x + Math.cos(a) * d * HOLE_C.rx * .85, y: HOLE_C.y + Math.sin(a) * d * HOLE_C.ry * .85, ph: r() * 6.283 }); }
+    return out; })();
+  // The words the hole can be described with: the book's four, nothing else.
+  const HOLE_WORDS = ['煤粉', '刺耳的车轮声', '反复的动作', '讥讽'];
+  // Labels stay above y 850: the caption sits over the bottom of the stage.
+  const BRIGHT_LABELS = [
+    [{ at: [300, 360], text: '镶金的宫殿', lx: 300, ly: 120 }, { at: [180, 640], text: '开屏的白孔雀', lx: 140, ly: 840 }, { at: [420, 620], text: '喷水嘴', lx: 300, ly: 840 }],
+    [{ at: [640, 520], text: '鞍具店', lx: 640, ly: 120 }, { at: [720, 690], text: '编席的妇女', lx: 690, ly: 840 }, { at: [950, 560], text: '运河推水车', lx: 950, ly: 120 }],
+    [{ at: [1290, 560], text: '提灯的独木舟', lx: 1200, ly: 120 }, { at: [1420, 620], text: '唱歌的女人', lx: 1470, ly: 840 }]
+  ];
+  const DARK_LABELS = [
+    [{ at: [330, 200], text: '煤粉和油烟', lx: 340, ly: 60 }, { at: [470, 745], text: '拖车把人挤到墙根', lx: 475, ly: 840 }],
+    [{ at: [690, 300], text: '铣床齿轮', lx: 640, ly: 60 }, { at: [900, 330], text: '千万只手同一个动作', lx: 900, ly: 60 }],
+    [{ at: [1250, 760], text: '梦游似的人涌向市郊', lx: 1240, ly: 840 }, { at: [1480, 300], text: '黑暗里的大笑', lx: 1430, ly: 60 }]
+  ];
+
+  let mode = 'tell', focus = -1, st;
+
+  // ---------- the three panels ----------
+  function palace(ctx, t){
+    ctx.fillStyle = '#4a4034'; ctx.fillRect(130, 360, 340, 300);
+    for (let i = 0; i < 4; i++){                          // gilded double windows with tasselled cushions
+      const x = 150 + i * 80;
+      ctx.strokeStyle = GILD; ctx.lineWidth = 4; ctx.strokeRect(x, 400, 50, 80);
+      ctx.beginPath(); ctx.moveTo(x + 25, 400); ctx.lineTo(x + 25, 480); ctx.stroke();
+      ctx.fillStyle = TASSEL; ctx.fillRect(x + 4, 482, 42, 10);
+    }
+    ctx.fillStyle = GILD; ctx.beginPath(); ctx.moveTo(120, 360); ctx.lineTo(300, 280); ctx.lineTo(480, 360); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4f6a3a'; ctx.fillRect(110, 660, 420, 60);                    // the lawn
+    // the fountain's turning spout
+    ctx.strokeStyle = FOUNTAIN; ctx.lineWidth = 3;
+    for (let k = 0; k < 6; k++){ const a = t * 1.5 + k * 1.047;
+      ctx.beginPath(); ctx.moveTo(430, 640); ctx.quadraticCurveTo(430 + Math.cos(a) * 40, 580, 430 + Math.cos(a) * 70, 660); ctx.stroke(); }
+    // a white peacock with its tail open
+    ctx.fillStyle = PEACOCK; ctx.beginPath(); ctx.arc(190, 600, 60, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(190, 630, 14, 24, 0, 0, 6.283); ctx.fill();
+  }
+  function palaceDark(ctx){
+    ctx.fillStyle = SOOT;
+    SMOKE.forEach(([x, y, r]) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); });
+    ctx.fillRect(130, 360, 340, 28);                         // soot streaks down the wall
+    for (let i = 0; i < 6; i++) ctx.fillRect(140 + i * 55, 388, 8, 60 + (i % 3) * 30);
+    ctx.fillStyle = CART; ctx.fillRect(400, 720, 130, 50);   // a cart pressing someone to the wall
+    ctx.beginPath(); ctx.arc(420, 775, 14, 0, 6.283); ctx.arc(510, 775, 14, 0, 6.283); ctx.fill();
+    SC.figure(ctx, SQUEEZED, 545, 775, 1.1, -0.15);
+  }
+  function work(ctx, t){
+    ctx.fillStyle = SADDLE; ctx.fillRect(590, 530, 120, 120);
+    ctx.strokeStyle = SADDLE; ctx.lineWidth = 3;                 // the smell of leather
+    for (let i = 0; i < 3; i++){ ctx.beginPath(); ctx.moveTo(610 + i * 40, 520); ctx.quadraticCurveTo(625 + i * 40, 490, 610 + i * 40, 460); ctx.stroke(); }
+    ctx.fillStyle = '#6d5a3a'; ctx.fillRect(640, 710, 180, 40);  // the mat being woven
+    WEAVERS.forEach(([x, y], i) => SC.figure(ctx, WEAVER, x, y, 1.2, .1 * Math.sin(t * 2 + i)));
+    ctx.fillStyle = '#2e5a6a'; ctx.fillRect(870, 640, 170, 60);  // the canal
+    ctx.strokeStyle = MILL; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(950, 600, 60, 0, 6.283); ctx.stroke();
+    for (let k = 0; k < 6; k++){ const a = t + k * 1.047;
+      ctx.beginPath(); ctx.moveTo(950, 600); ctx.lineTo(950 + Math.cos(a) * 60, 600 + Math.sin(a) * 60); ctx.stroke(); }
+  }
+  function workDark(ctx, t){
+    ctx.strokeStyle = GEAR; ctx.lineWidth = 6;
+    GEARS.forEach(([x, y, r, n], g) => {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.stroke();
+      for (let k = 0; k < n; k++){ const a = (g ? -1 : 1) * t * 1.2 + k * 6.283 / n;
+        ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.lineTo(x + Math.cos(a) * (r + 12), y + Math.sin(a) * (r + 12)); ctx.stroke(); }
+    });
+    // a row of hands making the same motion at the same moment
+    const lift = 14 * Math.sin(t * 3);
+    ctx.strokeStyle = HAND; ctx.lineWidth = 5;
+    HANDS.forEach(([x, y]) => { ctx.beginPath(); ctx.moveTo(x, y + 60); ctx.lineTo(x + 18, y + lift); ctx.stroke(); });
+  }
+  function night(ctx, t){
+    ctx.fillStyle = ESTUARY; ctx.fillRect(PANELS[2].x0 + 20, 420, PANELS[2].x1 - PANELS[2].x0 - 40, 300);
+    CANOES.forEach(([x, y], i) => {
+      const bob = 4 * Math.sin(t * 2 + i);
+      ctx.fillStyle = CANOE; ctx.beginPath(); ctx.ellipse(x, y + bob, 60, 12, 0, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = LAMP; ctx.beginPath(); ctx.arc(x - 40, y - 30 + bob, 9, 0, 6.283); ctx.fill();
+      SC.figure(ctx, SINGER, x + 10, y + bob, 1);
+    });
+  }
+  function nightDark(ctx, t){
+    SLEEPERS.forEach(([x, y], i) => SC.figure(ctx, SLEEPER, x + 6 * Math.sin(t + i), y, .9, .2));
+    ctx.save(); ctx.font = '700 56px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = LAUGH; ctx.fillText('哈', 1480, 300); ctx.restore();
+  }
+  const BRIGHT = [palace, work, night], DARK = [palaceDark, workDark, nightDark];
+
+  function hole(ctx, t){
+    ctx.fillStyle = HOLE; ctx.beginPath(); ctx.ellipse(HOLE_C.x, HOLE_C.y, HOLE_C.rx, HOLE_C.ry, 0, 0, 6.283); ctx.fill();
+    ctx.fillStyle = FLY;
+    FLIES.forEach(f => { ctx.beginPath(); ctx.arc(f.x + 10 * Math.sin(t * 5 + f.ph), f.y + 8 * Math.cos(t * 4 + f.ph), 5, 0, 6.283); ctx.fill(); });
+  }
+
+  function draw(ctx, t){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    if (mode === 'tell'){
+      for (let i = 0; i < 3; i++){
+        ctx.save(); ctx.globalAlpha = focus === i ? 1 : .3; DARK[i](ctx, t); ctx.restore();
+      }
+      for (let i = 0; i < 3; i++){
+        SC.annotate(ctx, BRIGHT_LABELS[i], { size: 28 });
+        if (focus === i) SC.annotate(ctx, DARK_LABELS[i], { size: 28, color: C.chalk });
+        ctx.save(); ctx.globalAlpha = focus === -1 || focus === i ? 1 : .55; BRIGHT[i](ctx, t); ctx.restore();
+      }
+    } else {
+      if (mode === 'described') SC.annotate(ctx, HOLE_WORDS.map((w, i) => ({ at: [HOLE_C.x + [-300, 300, -260, 260][i], HOLE_C.y + [-140, -140, 150, 150][i]],
+        text: w, lx: HOLE_C.x + [-520, 520, -480, 480][i], ly: HOLE_C.y + [-300, -300, 330, 330][i] })), { size: 34 });
+      hole(ctx, t);
+    }
+    ctx.save(); ctx.font = '700 44px ' + C.display; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.ink; ctx.fillText('奥利维亚', 40, 50); ctx.restore();
+  }
+
+  // ---------- page ----------
+  const CAP = {
+    start: '马可只讲好的。点一格，看可汗听见这句时，心里浮起来的是什么。',
+    0: '他讲镶金的宫殿、窗前的流苏软垫、喷水嘴和开屏的白孔雀。可汗想到的是城上空的煤粉和油烟怎样把墙弄脏，拖车怎样把行人挤到墙根。',
+    1: '他讲鞍具店、边说边笑编席的妇女、推着磨坊水车的运河。可汗想到的是铣床齿轮咬合，按预定的转速，千万只手千万次重复同一个动作。',
+    2: '他讲夜里提着灯、唱着歌划过青色河口的女人。他也提醒：每夜都有成队梦游似的人涌向市郊，黑暗里总有人爆出一阵大笑，引来一串玩笑和讥讽。',
+    only: '如果真有一个只有双扇窗和孔雀、鞍具店和编席女工、独木舟和青色河口的奥利维亚，那是一个爬满苍蝇的、丑陋的黑洞。',
+    described: '要描述这个洞，他还得借煤粉、刺耳的车轮声、反复的动作、讥讽来比喻。'
+  };
+  const MORAL = {
+    tell: '他说：我不能用别的话来描述奥利维亚。',
+    only: '把暗的那一半拿掉，剩下的不是一座干净的城。',
+    described: '虚假永远不在于词语，而在于事物自身。'
+  };
+
+  function ui(){
+    document.getElementById('caption').textContent = mode === 'tell' ? CAP[focus === -1 ? 'start' : focus] : CAP[mode];
+    document.getElementById('moral').textContent = MORAL[mode];
+    document.getElementById('describe').disabled = mode !== 'only';
+  }
+  function setMode(m){
+    if (m === 'described' && mode !== 'only') return;
+    mode = m; focus = -1;
+  }
+
+  const cv = document.getElementById('c');
+  cv.addEventListener('click', e => {
+    if (mode !== 'tell') return;
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+    if (y < TOP || y > BOT) return;
+    const i = PANELS.findIndex(p => x >= p.x0 && x < p.x1);
+    if (i < 0) return;
+    focus = focus === i ? -1 : i;
+    ui(); st.redraw();
+  });
+  document.getElementById('tell').addEventListener('click', () => { setMode('tell'); ui(); st.redraw(); });
+  document.getElementById('only').addEventListener('click', () => { setMode('only'); ui(); st.redraw(); });
+  document.getElementById('describe').addEventListener('click', () => { setMode('described'); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__olivia = { W, H, PANELS, TOP, BOT, HOLE_C, FLIES, HOLE_WORDS, WEAVERS, CANOES, SLEEPERS, HANDS, GEARS, SMOKE,
+    GILD, TASSEL, FOUNTAIN, PEACOCK, SADDLE, WEAVER, MILL, CANOE, LAMP, SINGER, SOOT, CART, SQUEEZED, GEAR, HAND, SLEEPER, LAUGH, HOLE, FLY,
+    get mode(){ return mode; }, get focus(){ return focus; } };
+})();
+</script>
+</body>
+</html>
