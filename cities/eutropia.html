@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>埃乌特洛比亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与贸易 · 之三 · 读到的第 23 座</p>
+    <h1>埃乌特洛比亚</h1>
+    <p class="lede">踏进这片地方，看见的不是一座城，是散在起伏高原上的许多座，大小相同，形态相似，每次只有一座住着人。等居民厌烦了自己的工作、亲属、房子、街道和债务，全城就搬进邻近那座一直空着等他们的城，每个人换一份新职业，娶一位新妻子，推开窗是新的景色。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="上面是一片高原，散着七座一模一样大小的城，每座朝向、倾斜、河流和风向都不同，只有一座亮着、住着人，其余是空的轮廓；下面是这座城里每天的四场戏：面包师和买面包的、两个互相打招呼的人、债主和欠债的、回家的和等门的，每个角色头上写着台词，脚下写着现在是谁在演；最底下一排八张一样的嘴在打哈欠。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="move" type="button">厌烦了，搬家</button>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-06 22:39，12-12 凌晨做的，动手前回原章核过一遍。散在高原上的许多座城、大小相同形态相似、每次只住一座；厌烦了工作、亲属、房子、街道、债务和要打招呼的人就整城搬到邻近一直空着等他们的那座；每个人从事新的职业、娶新的妻子、推窗看见新的景致、跟新朋友消遣；每座城的方位、倾斜度、水流和风向让她跟别的城不同；财富和权利没有多大差别所以换职业没有波折，极少有人一生重复做过的工作；同样的场景换了演员，同样的台词换了口音，不同的嘴巴打着同样的哈欠；只有埃乌特洛比亚始终不变，是无常之神墨丘利造出的暧昧的奇迹，都照书。高原上画七座、戏是哪四场、台词怎么写、八个人叫什么、口音画成字体的变化、谁接谁的班按一个固定的轮转（八次之内没人重做做过的事），是我定的。</p>
+
+  <nav class="cities"><a href="./olivia.html">← 奥利维亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: the city moves across an empty chessboard of identical cities and every person changes
+  // job, wife and friends, yet the scenes, the lines and the yawns stay exactly the same. Only the
+  // actors and the accents change. Eutropia is the one city in the empire that never changes.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  // Seven sites on the plateau: same size, different orientation, slope, water and wind.
+  const SITES = [
+    { x: 150, rot: 0,    tilt: 1,   water: .3,  wind: 0 },
+    { x: 365, rot: .35,  tilt: .75, water: -.6, wind: 2.2 },
+    { x: 580, rot: -.25, tilt: .9,  water: 1.1, wind: 4.0 },
+    { x: 795, rot: .6,   tilt: .65, water: -.2, wind: 1.1 },
+    { x: 1010, rot: -.5, tilt: .85, water: .8,  wind: 5.2 },
+    { x: 1225, rot: .15, tilt: .7,  water: -1.0, wind: 3.1 },
+    { x: 1440, rot: -.7, tilt: .95, water: .5,  wind: .6 }
+  ];
+  const SITE_Y = 240, SITE_S = 120;
+  const LIT = '#e8b866', EMPTY = '#6b7480', WATER = '#5f9fb8', WIND = '#c9d3dc';
+  // The people of Eutropia and how each of them talks.
+  const PEOPLE = ['阿德', '贝佳', '卡洛', '迪娜', '埃米', '法布', '吉娅', '乌戈'];
+  const COLORS = ['#e07a5f', '#f2cc8f', '#81b29a', '#9fb4e0', '#d4a5c9', '#c9b37a', '#7fc8c8', '#e8a0a0'];
+  const ACCENTS = ['', 'italic ', '', 'italic ', '', 'italic ', '', 'italic '].map((s, i) => s + (i % 4 < 2 ? '400 ' : '700 '));
+  // The scenes: four pairs, the same every day in every city.
+  const ROLES = ['面包师', '买面包的', '打招呼的', '回招呼的', '债主', '欠债的', '回家的', '等门的'];
+  const LINES = ['刚出炉的。', '要两个。', '早。', '早。', '什么时候还？', '下个月。', '回来了。', '回来了。'];
+  const PAIR_X = [230, 610, 990, 1370];
+  const SLOT = ROLES.map((_, r) => ({ x: PAIR_X[r >> 1] + (r % 2 ? 75 : -75), y: 680 }));
+  const YAWN_Y = 800;
+  // Labels stay above y 850: the caption sits over the bottom of the stage.
+
+  let moves = 0;
+  // history[p] = every role person p has ever played
+  const history = PEOPLE.map((_, p) => [p % ROLES.length]);
+  const holder = r => ((r - moves) % ROLES.length + ROLES.length) % ROLES.length;   // who plays role r now
+  const roleOf = p => (p + moves) % ROLES.length;
+  const site = () => moves % SITES.length;
+  let st;
+
+  function city(ctx, s, lit, t){
+    ctx.save(); ctx.translate(s.x, SITE_Y); ctx.rotate(s.rot); ctx.scale(1, s.tilt);
+    const b = SITE_S / 3;
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++){
+      const x = -SITE_S / 2 + i * b + 4, y = -SITE_S / 2 + j * b + 4;
+      if (lit){ ctx.fillStyle = LIT; ctx.fillRect(x, y, b - 8, b - 8); }
+      else { ctx.strokeStyle = EMPTY; ctx.lineWidth = 2; ctx.strokeRect(x, y, b - 8, b - 8); }
+    }
+    ctx.restore();
+    // water through it and the wind over it, each site its own
+    ctx.save(); ctx.translate(s.x, SITE_Y); ctx.rotate(s.water);
+    ctx.strokeStyle = WATER; ctx.lineWidth = 4; ctx.globalAlpha = lit ? 1 : .5;
+    ctx.beginPath(); ctx.moveTo(-90, 0); ctx.quadraticCurveTo(0, 18, 90, 0); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate(s.x + 70 * Math.cos(s.wind), SITE_Y - 95 + 10 * Math.sin(s.wind)); ctx.rotate(s.wind + .15 * Math.sin(t * 2 + s.x));
+    ctx.strokeStyle = WIND; ctx.lineWidth = 2; ctx.globalAlpha = lit ? .9 : .4;
+    ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.moveTo(10, -6); ctx.lineTo(18, 0); ctx.lineTo(10, 6); ctx.stroke(); ctx.restore();
+  }
+
+  function scene(ctx, t){
+    ROLES.forEach((role, r) => {
+      const p = holder(r), { x, y } = SLOT[r];
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '400 24px ' + C.display; ctx.fillStyle = C.dim; ctx.fillText(role, x, 470);
+      ctx.font = ACCENTS[p] + '30px ' + C.display; ctx.fillStyle = C.ink; ctx.fillText(LINES[r], x, 540);
+      ctx.restore();
+      SC.figure(ctx, COLORS[p], x, y, 1.6, r % 2 ? -.06 : .06);
+      ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '700 24px ' + C.display; ctx.fillStyle = COLORS[p]; ctx.fillText(PEOPLE[p], x, 720);
+      ctx.restore();
+    });
+    // different mouths, the same yawn
+    const open = 6 + 8 * (0.5 + 0.5 * Math.sin(t * 1.3));
+    ROLES.forEach((_, r) => {
+      const p = holder(r);
+      ctx.fillStyle = COLORS[p]; ctx.beginPath(); ctx.ellipse(SLOT[r].x, YAWN_Y, 16, open, 0, 0, 6.283); ctx.fill();
+    });
+  }
+
+  function draw(ctx, t){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#3a3a30'; ctx.fillRect(40, 140, W - 80, 200);           // the plateau
+    const lit = site();
+    SC.annotate(ctx, [{ at: [SITES[lit].x, SITE_Y - 60], text: '这一座住着人', lx: SITES[lit].x, ly: 100 }], { size: 26 });
+    SITES.forEach((s, i) => city(ctx, s, i === lit, t));
+    scene(ctx, t);
+    ctx.save(); ctx.font = '400 22px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.dim; ctx.fillText('不同的嘴，同样的哈欠', W / 2, YAWN_Y + 42); ctx.restore();
+    ctx.save(); ctx.font = '700 44px ' + C.display; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.ink; ctx.fillText('埃乌特洛比亚', 40, 50); ctx.restore();
+  }
+
+  // ---------- page ----------
+  const CAP = {
+    start: '高原上散着大小相同、形态相似的城，每次只住一座。下面是这座城每天都有的几场戏，和演它们的人。',
+    moved: n => '第 ' + n + ' 次搬家。全城搬进邻近那座一直空着等他们的城：每个人换了职业、换了妻子、换了朋友，推开窗是新的景色。这座城的朝向、倾斜、水流和风向都跟上一座不同。',
+    late: n => '第 ' + n + ' 次搬家。到这时候才有人轮回到年轻时做过的活儿；书里说，极少有人一生中要重复已经做过的工作。'
+  };
+  const MORAL = {
+    start: '居民们反复演出同样的场景，只是更换了演员；重复着同样的台词，不过改变了口音。',
+    moved: '在帝国的所有城市中，只有埃乌特洛比亚始终不变。'
+  };
+
+  function ui(){
+    document.getElementById('caption').textContent = moves === 0 ? CAP.start : moves < ROLES.length ? CAP.moved(moves) : CAP.late(moves);
+    document.getElementById('moral').textContent = moves === 0 ? MORAL.start : MORAL.moved;
+  }
+  function move(){
+    moves += 1;
+    PEOPLE.forEach((_, p) => history[p].push(roleOf(p)));
+  }
+
+  const cv = document.getElementById('c');
+  document.getElementById('move').addEventListener('click', () => { move(); ui(); st.redraw(); });
+
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__eutropia = { W, H, SITES, SITE_Y, SITE_S, PEOPLE, COLORS, ACCENTS, ROLES, LINES, SLOT, YAWN_Y,
+    LIT, EMPTY, WATER, WIND, history,
+    get moves(){ return moves; }, get site(){ return site(); }, holder, roleOf };
+})();
+</script>
+</body>
+</html>
