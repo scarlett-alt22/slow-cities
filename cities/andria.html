@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>安德里亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+<style>
+  .weigh{min-height:7.2em;font-size:15px;line-height:1.7;color:var(--dim);margin:4px 0 0}
+  .weigh b{color:var(--ink);font-weight:700}
+  .weigh span{display:inline-block;min-width:5.5em;color:var(--lamp)}
+  .controls{flex-wrap:wrap;gap:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与天空 · 之五 · 读到的第 50 座</p>
+    <h1>安德里亚</h1>
+    <p class="lede">每条街都顺着一颗行星的轨道走，建筑和公共场所照着星座和最亮的星排开：心宿二、壁宿二、五车二、造父变星。城里的日程也跟着天象定，于是地上的白天和天上的黑夜一一对得上。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="上半是星空：几十颗小星，四颗写了名字的亮星，三条行星轨道；中间一条地平线；下半是城，是天空倒过来的样子：每颗小星底下对着一盏灯，每颗亮星底下对着一座同色的建筑，每条轨道底下对着一条弯街。城里有竹林、养狗场、关着的老检疫所和一条河。每建一样新东西，过一会儿天文学家就在正上方的天空里找到一处变化：新星爆炸、一点由橙转黄、星云扩大、银河一角弯成弧形。地平线上写着城里和天上各变了几处。"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls" id="projects"></div>
+  <div class="weigh" id="weigh" aria-live="polite"></div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-12 11:58，12-13 凌晨做的，动手前回原章核过一遍。街道顺着行星轨道、建筑照着星座和最亮的星（心宿二、壁宿二、五车二、造父变星）、日程照着天象；波罗夸他们一样也不改、说这是他见过唯一在时间里不变的城；他们目瞪口呆，带他看新开的竹林上方的悬空街道、养狗场旧址上正在盖的皮影戏院（养狗场搬进了自最后一批疫病患者痊愈后就关着的老检疫所）、新建的河运港口、一座塔莱斯雕像和一个滑雪场；城里每变一处，天文学家就在望远镜里找到天上的一处变化（新星爆炸、远处一点由橙黄转黄、一片星云扩大、银河一角变成弧形），城和星空都不会一成不变；两种美德是自信和谨慎，每次改动前都要掂量对自己、对城市、对整个世界的风险和好处，都照书。城画成天空在地平线下的倒影、哪样新建筑对着天上哪一种变化、天上的变化落在新建筑的正上方、每样东西先掂量才能建、掂量的那几句话、天上的变化晚一拍出现，是我定的。</p>
+
+  <nav class="cities"><a href="./eutropia.html">← 埃乌特洛比亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: the city is the sky turned over at the horizon. Every street is an orbit, every
+  // building a star. Polo thinks that makes it the one city that never changes; it changes all the
+  // time, and each change in the city is answered by one in the sky, right above it, a moment later.
+  // The sky never moves first, and nothing is built before it has been weighed.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const HORIZON = 460;
+  const mirror = y => 2 * HORIZON - y;              // sky y -> city y, and back
+  const STAR = '#c9d3dc', LAMP = '#d9b26a', NEW = '#f08a5d', ORBIT = '#55627a', STREET = '#7a6a4e';
+  const NOVA = '#fff6d8', ORANGE = '#e8893a', YELLOW = '#f2e05a', NEBULA = '#8a7fc8', ARC = '#b8c4e8';
+  const NAMED = [
+    { name: '心宿二',   x: 330,  y: 170, color: '#e0603c' },
+    { name: '壁宿二',   x: 660,  y: 300, color: '#eef2ff' },
+    { name: '五车二',   x: 920,  y: 120, color: '#f2d27a' },
+    { name: '造父变星', x: 1340, y: 160, color: '#9fc4ff', variable: true }
+  ];
+  const ORBITS = [{ rx: 700, ry: 330, speed: .05 }, { rx: 500, ry: 240, speed: .08 }, { rx: 300, ry: 150, speed: .13 }];
+  const R = SC.rng(50);
+  const STARS = [];
+  while (STARS.length < 46){
+    const s = { x: 60 + R() * 1480, y: 90 + R() * 330, r: 1.5 + R() * 1.8 };
+    if (NAMED.every(n => Math.hypot(n.x - s.x, n.y - s.y) > 50)) STARS.push(s);
+  }
+  // What gets built, in the book's order, and what each change is. The theatre goes up where the
+  // kennels were, so the kennels move into the old lazaretto: one project, two changes.
+  const KINDS = ['新星爆炸', '一点由橙转黄', '星云扩大', '银河一角弯成弧形'];
+  const PROJECTS = [
+    { name: '竹林上方的悬空街道', changes: [{ x: 200, y: 610, what: '悬空街道' }],
+      weigh: [['走在半空会晕', '少绕一大段路'], ['竹林少晒半天太阳', '两边街区连上了'], ['天上会跟着变一处', '天上也会多一样新的']] },
+    { name: '养狗场旧址上的皮影戏院', changes: [{ x: 520, y: 700, what: '皮影戏院' }, { x: 780, y: 700, what: '养狗场搬进老检疫所' }],
+      weigh: [['夜里散场要走远路', '有戏看'], ['狗得搬家，检疫所得腾出来', '空着的检疫所又有用了'], ['天上会跟着变两处', '天上也会多两样新的']] },
+    { name: '河运港口', changes: [{ x: 1040, y: 780, what: '河运港口' }],
+      weigh: [['码头上吵', '货进得来'], ['河岸要挖开', '城跟下游连上了'], ['天上会跟着变一处', '天上也会多一样新的']] },
+    { name: '塔莱斯雕像', changes: [{ x: 1240, y: 690, what: '塔莱斯雕像' }],
+      weigh: [['要凑钱', '有个地方约人见面'], ['广场挤了一点', '多一个看星星的人'], ['天上会跟着变一处', '天上也会多一样新的']] },
+    { name: '滑雪场', changes: [{ x: 1450, y: 620, what: '滑雪场' }],
+      weigh: [['会摔', '冬天有事做'], ['山坡要削平一块', '冬天也热闹'], ['天上会跟着变一处', '天上也会多一样新的']] }
+  ];
+  const ALL = [];
+  PROJECTS.forEach((p, i) => p.changes.forEach(c => { c.project = i; c.kind = ALL.length % KINDS.length; c.sky = { x: c.x, y: mirror(c.y) }; ALL.push(c); }));
+  const SKY_DELAY = 900;          // the astronomers find it a moment later, never before
+
+  let weighing = -1;
+  const built = PROJECTS.map(() => false);
+  const cityDone = [];            // indices into ALL, in the order they were built
+  const skyDone = [];             // the same, in the order the sky answered
+  let st;
+
+  function star(ctx, x, y, r, color, a){
+    ctx.save(); ctx.globalAlpha = a == null ? 1 : a; ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.283); ctx.fill(); ctx.restore();
+  }
+  function cepheid(t){ return .55 + .45 * Math.sin(t * 2.2); }
+
+  function sky(ctx, t){
+    // orbits, and a planet on each
+    ORBITS.forEach((o, i) => {
+      ctx.save(); ctx.strokeStyle = ORBIT; ctx.lineWidth = 1.5; ctx.setLineDash([6, 8]);
+      ctx.beginPath(); ctx.ellipse(W / 2, HORIZON, o.rx, o.ry, 0, Math.PI, 2 * Math.PI); ctx.stroke(); ctx.restore();
+      const a = Math.PI + ((t * o.speed + i * .3) % 1) * Math.PI;
+      star(ctx, W / 2 + o.rx * Math.cos(a), HORIZON + o.ry * Math.sin(a), 6, '#d8c7a0');
+    });
+    STARS.forEach(s => star(ctx, s.x, s.y, s.r, STAR, .8));
+    // the things the sky already has where the changes will happen
+    ALL.forEach((c, k) => {
+      const done = skyDone.includes(k);
+      if (c.kind === 1) star(ctx, c.sky.x, c.sky.y, 5, done ? YELLOW : ORANGE);
+      if (c.kind === 2){ ctx.save(); ctx.globalAlpha = .45; ctx.fillStyle = NEBULA; ctx.beginPath(); ctx.ellipse(c.sky.x, c.sky.y, done ? 70 : 26, done ? 34 : 13, -.3, 0, 6.283); ctx.fill(); ctx.restore(); }
+      if (c.kind === 3){
+        ctx.save(); ctx.strokeStyle = ARC; ctx.globalAlpha = .5; ctx.lineWidth = 14; ctx.lineCap = 'round'; ctx.beginPath();
+        if (done){ ctx.moveTo(c.sky.x - 80, c.sky.y + 20); ctx.quadraticCurveTo(c.sky.x, c.sky.y - 50, c.sky.x + 80, c.sky.y + 20); }
+        else { ctx.moveTo(c.sky.x - 80, c.sky.y + 20); ctx.lineTo(c.sky.x + 80, c.sky.y - 20); }
+        ctx.stroke(); ctx.restore();
+      }
+      if (c.kind === 0 && done){
+        const r = 9 + 3 * Math.sin(t * 3);
+        ctx.save(); ctx.strokeStyle = NOVA; ctx.lineWidth = 2; ctx.beginPath();
+        for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4; ctx.moveTo(c.sky.x + r * Math.cos(a), c.sky.y + r * Math.sin(a)); ctx.lineTo(c.sky.x + 2.4 * r * Math.cos(a), c.sky.y + 2.4 * r * Math.sin(a)); }
+        ctx.stroke(); ctx.restore();
+        star(ctx, c.sky.x, c.sky.y, 7, NOVA);
+      }
+    });
+    NAMED.forEach(n => {
+      star(ctx, n.x, n.y, 8, n.color, n.variable ? cepheid(t) : 1);
+      ctx.save(); ctx.font = '400 22px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.dim; ctx.fillText(n.name, n.x, n.y - 28); ctx.restore();
+    });
+    // what the astronomers found, labelled where they found it
+    skyDone.forEach(k => {
+      const c = ALL[k];
+      ctx.save(); ctx.font = '400 20px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = C.ink; ctx.fillText(KINDS[c.kind], c.sky.x, c.sky.y - 46); ctx.restore();
+    });
+  }
+
+  function city(ctx, t){
+    ctx.fillStyle = '#17181d'; ctx.fillRect(0, HORIZON, W, H - HORIZON);
+    // streets are the orbits turned over
+    ORBITS.forEach(o => {
+      ctx.save(); ctx.strokeStyle = STREET; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.ellipse(W / 2, HORIZON, o.rx, o.ry, 0, 0, Math.PI); ctx.stroke(); ctx.restore();
+    });
+    // a lamp under every star
+    STARS.forEach(s => { ctx.fillStyle = LAMP; ctx.fillRect(s.x - s.r, mirror(s.y) - s.r, 2 * s.r, 2 * s.r); });
+    // a building under every bright star
+    NAMED.forEach(n => {
+      const y = mirror(n.y);
+      ctx.save(); ctx.strokeStyle = n.color; ctx.lineWidth = 3; ctx.globalAlpha = n.variable ? cepheid(t) : 1;
+      ctx.strokeRect(n.x - 34, y - 24, 68, 48); ctx.restore();
+    });
+    // what was there before
+    ctx.save(); ctx.strokeStyle = '#5f8f5a'; ctx.lineWidth = 3;
+    for (let i = 0; i < 7; i++){ ctx.beginPath(); ctx.moveTo(170 + i * 10, 660); ctx.lineTo(166 + i * 10, 610 + (i % 3) * 8); ctx.stroke(); }
+    ctx.restore();
+    ctx.save(); ctx.strokeStyle = '#4b7f99'; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(900, 830); ctx.quadraticCurveTo(1100, 790, 1300, 840); ctx.stroke(); ctx.restore();
+    const theatre = built[1];
+    const label = (text, x, y, color) => { ctx.save(); ctx.font = '400 20px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = color || C.dim; ctx.fillText(text, x, y); ctx.restore(); };
+    if (!theatre){ ctx.save(); ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.strokeRect(490, 680, 60, 40); ctx.restore(); label('养狗场', 520, 742); }
+    ctx.save(); ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.strokeRect(750, 680, 60, 40); ctx.restore();
+    label(theatre ? '养狗场（原老检疫所）' : '老检疫所（关着）', 780, 742);
+    // what has been built
+    cityDone.forEach(k => {
+      const c = ALL[k];
+      ctx.save(); ctx.fillStyle = NEW; ctx.globalAlpha = .9;
+      ctx.beginPath(); ctx.moveTo(c.x, c.y - 22); ctx.lineTo(c.x + 18, c.y); ctx.lineTo(c.x, c.y + 22); ctx.lineTo(c.x - 18, c.y); ctx.closePath(); ctx.fill(); ctx.restore();
+      if (c.what !== '养狗场搬进老检疫所') label(c.what, c.x, c.y + 42, C.ink);
+    });
+    // the weighing, drawn where it would go
+    if (weighing >= 0) PROJECTS[weighing].changes.forEach(c => {
+      ctx.save(); ctx.strokeStyle = NEW; ctx.lineWidth = 2; ctx.setLineDash([5, 5]);
+      ctx.beginPath(); ctx.arc(c.x, c.y, 30, 0, 6.283); ctx.stroke(); ctx.restore();
+    });
+  }
+
+  function draw(ctx, t){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 0, W, HORIZON);
+    sky(ctx, t);
+    city(ctx, t);
+    ctx.save(); ctx.strokeStyle = C.rule || '#444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, HORIZON); ctx.lineTo(W, HORIZON); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.font = '400 22px ' + C.display; ctx.textBaseline = 'middle'; ctx.fillStyle = C.ink;
+    ctx.textAlign = 'left'; ctx.fillText('城里变了 ' + cityDone.length + ' 处', 40, HORIZON + 26);
+    ctx.textAlign = 'right'; ctx.fillText('天上变了 ' + skyDone.length + ' 处', W - 40, HORIZON - 26);
+    ctx.restore();
+    ctx.save(); ctx.font = '700 44px ' + C.display; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = C.ink; ctx.fillText('安德里亚', 40, 50); ctx.restore();
+  }
+
+  // ---------- page ----------
+  const CAP = {
+    start: '马可·波罗夸这里的人：你们把自己当成不变的天空里一枚精确的齿轮，所以什么都不改。点下面任何一样，他们会带你去看。',
+    weigh: i => '改之前先掂量：对自己、对城市、对整个世界，风险和好处各是什么。想好了再按一次。',
+    built: c => '城里多了' + c.what + '。天文学家正对着望远镜找。',
+    found: c => '城里多了' + c.what + '，正上方的天空里，' + KINDS[c.kind] + '。',
+    all: '五样都建了，城里变了 ' + ALL.length + ' 处，天上也变了 ' + ALL.length + ' 处。'
+  };
+  const MORAL = {
+    start: '波罗说，这是他知道的唯一一座「宜于在时间中保持不变」的城。',
+    after: '城市与星空永远不会一成不变。'
+  };
+  let lastCap = CAP.start;
+
+  const box = document.getElementById('projects');
+  const btns = PROJECTS.map((p, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.id = 'p' + i; b.textContent = p.name;
+    b.addEventListener('click', () => press(i)); box.appendChild(b); return b;
+  });
+
+  function ui(){
+    btns.forEach((b, i) => {
+      b.disabled = built[i];
+      b.textContent = built[i] ? PROJECTS[i].name + '（建了）' : weighing === i ? '想好了，建' : PROJECTS[i].name;
+      b.className = weighing === i ? 'primary' : '';
+    });
+    const w = document.getElementById('weigh');
+    if (weighing < 0) w.innerHTML = '';
+    else {
+      const rows = ['对自己', '对城市', '对整个世界'];
+      w.innerHTML = '<b>' + PROJECTS[weighing].name + '</b><br>' + PROJECTS[weighing].weigh.map((rb, k) =>
+        '<span>' + rows[k] + '</span>风险：' + rb[0] + '　好处：' + rb[1]).join('<br>');
+    }
+    document.getElementById('caption').textContent = lastCap;
+    document.getElementById('moral').textContent = skyDone.length ? MORAL.after : MORAL.start;
+  }
+
+  function press(i){
+    if (built[i]) return;
+    if (weighing !== i){ weighing = i; lastCap = CAP.weigh(i); ui(); st.redraw(); return; }
+    weighing = -1; built[i] = true;
+    PROJECTS[i].changes.forEach(c => {
+      const k = ALL.indexOf(c);
+      cityDone.push(k);
+      setTimeout(() => {
+        skyDone.push(k);
+        lastCap = cityDone.length === ALL.length && skyDone.length === ALL.length ? CAP.all : CAP.found(c);
+        ui(); st.redraw();
+      }, SKY_DELAY);
+    });
+    lastCap = CAP.built(PROJECTS[i].changes[0]);
+    ui(); st.redraw();
+  }
+
+  const cv = document.getElementById('c');
+  st = SC.stage(cv, W, H, draw);
+  ui();
+  window.__andria = { W, H, HORIZON, mirror, NAMED, STARS, ORBITS, PROJECTS, ALL, KINDS, SKY_DELAY,
+    STAR, LAMP, NEW, ORBIT, STREET, NOVA, ORANGE, YELLOW, NEBULA, ARC, cityDone, skyDone, built,
+    get weighing(){ return weighing; } };
+})();
+</script>
+</body>
+</html>
