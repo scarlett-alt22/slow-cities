@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>切奇利雅 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">连绵的城市 · 之四 · 读到的第 51 座</p>
+    <h1>切奇利雅</h1>
+    <p class="lede">你嫌我从不说两座城之间隔着什么：大海、黑麦田、落叶松林、沼泽。那我讲个故事。在切奇利雅的街上，我碰见一个牧羊人赶着戴铜铃的羊沿街走，他停下来问我，这是什么城。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="从上往下看的一片地，分成许多方格。灰色的格子是城，每格一排一样的房子；绿色的格子是草场。左边一座城是切奇利雅，右边远处是另一座城，中间是几片草场。可以换着用牧羊人的眼睛和我的眼睛看：牧羊人只给草场起名字，我只给城起名字，画面别的地方一笔不变。每过很多年，两座城往外长一圈，草场一块块变成城，最后只剩交通岛上一小块草"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button id="eyes" type="button" aria-pressed="false">换成牧羊人的眼睛</button>
+    <button class="primary" id="go" type="button">又过了很多年</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-12 12:50，12-14 凌晨做的，动手前回原章核过一遍。开头那段（大汗嫌他不说城与城之间隔着什么：大海、黑麦田、落叶松林、沼泽），牧羊人赶着戴铜铃的羊、问这是什么城，他说得出牧场的名字（岩下、青坡、绿草），城对他没有名字，是把一片牧场和另一片隔开的没有树叶的地方，羊进了城就吓得乱跑、他和牧羊犬得跑着赶拢；波罗正相反，只认得城，没人住的地方每块石头每棵草都一样；很多年后波罗认识了很多城、走过几个大陆，在一排排相同的房子中间迷了路，问过路人，正是那个胡子白了的牧羊人，跟着几只长疥疮、瘦得皮包骨、几乎没了膻味的羊，在垃圾桶里啃废纸；「这是切奇利雅，真不幸！」他和羊在这儿走了很久，没找到出路；波罗说他进的是离切奇利雅很远的另一座城、一直没出城；牧羊人说各地都混在一起了，到处都是切奇利雅，这里以前是鼠尾草场，羊认出了交通岛那边的草，都照书。地画成方格、两座城每过「很多年」往外长、换眼睛只换名字不换画、第四片草场从头就叫鼠尾草场（书里他先只报了三个名字）、他在另一座城里每回往前走几格而且只走在城里、羊一回回变少，是我定的。</p>
+
+  <nav class="cities"><a href="./andria.html">← 安德里亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: the same ground, named two ways. The goatherd names pastures and nothing else;
+  // I name cities and nothing else. Switching eyes changes the names and never a stroke of the
+  // picture. Then the years go by: both cities grow a ring at a time, the pastures go, and I walk
+  // deeper into "another city" without ever leaving a city cell, until I am standing in Cecilia.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const COLS = 24, ROWS = 12, CS = 60, OX = 80, OY = 150;
+  const ISLAND = [12, 6];                       // where the sage meadow ends up as a traffic island
+  const CECILIA = [4, 5], OTHER = [20, 6];      // the two cities' first cells (centres)
+  const PASTURES = [                            // the goatherd's names; the fourth is the one the island is in
+    { name: '岩下', seed: [9, 1] }, { name: '青坡', seed: [10, 10] },
+    { name: '绿草', seed: [15, 2] }, { name: '鼠尾草场', seed: ISLAND }
+  ];
+  const key = (c, r) => c + ',' + r;
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const inside = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS;
+
+  // Year 0: two small cities, everything else belongs to the nearest pasture seed.
+  function yearZero(){
+    const g = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++){
+      const dC = Math.abs(c - CECILIA[0]) + Math.abs(r - CECILIA[1]);
+      const dO = Math.abs(c - OTHER[0]) + Math.abs(r - OTHER[1]);
+      let city = 0;
+      if (dC <= 2) city = 1; else if (dO <= 2) city = 2;
+      let best = 0, bd = 1e9;
+      PASTURES.forEach((p, i) => { const d = Math.hypot(c - p.seed[0], (r - p.seed[1]) * 1.3); if (d < bd){ bd = d; best = i; } });
+      g.push({ c, r, city, pasture: best });
+    }
+    return g;
+  }
+  // Every "many years" each city takes some of the pasture cells next to it. The island is never taken.
+  const YEARS = (function(){
+    const out = [yearZero()];
+    const rnd = SC.rng(5104);
+    while (out[out.length - 1].some(x => !x.city && !(x.c === ISLAND[0] && x.r === ISLAND[1]))){
+      const prev = out[out.length - 1];
+      const at = (c, r) => prev[r * COLS + c];
+      const next = prev.map(x => Object.assign({}, x));
+      let took = 0;
+      prev.forEach(x => {
+        if (x.city || (x.c === ISLAND[0] && x.r === ISLAND[1])) return;
+        const owners = N4.map(([dc, dr]) => inside(x.c + dc, x.r + dr) ? at(x.c + dc, x.r + dr).city : 0).filter(Boolean);
+        if (owners.length && rnd() < .85){ next[x.r * COLS + x.c].city = owners[0]; took++; }
+      });
+      if (!took){ const f = prev.find(x => !x.city && !(x.c === ISLAND[0] && x.r === ISLAND[1])); next[f.r * COLS + f.c].city = 1; }
+      out.push(next);
+    }
+    return out;
+  })();
+  const LAST = YEARS.length - 1;
+
+  // Connected pieces of the same kind (city or one pasture) in a year's ground.
+  function pieces(g, same){
+    const seen = new Set(), out = [];
+    g.forEach(x => {
+      if (seen.has(key(x.c, x.r)) || !same(x, x)) return;
+      const comp = [], stack = [x]; seen.add(key(x.c, x.r));
+      while (stack.length){
+        const y = stack.pop(); comp.push(y);
+        N4.forEach(([dc, dr]) => { const c = y.c + dc, r = y.r + dr; if (!inside(c, r)) return;
+          const z = g[r * COLS + c]; if (!seen.has(key(c, r)) && same(x, z)){ seen.add(key(c, r)); stack.push(z); } });
+      }
+      out.push(comp);
+    });
+    return out;
+  }
+  const isCity = x => !!x.city;
+  const cityPieces = g => pieces(g, (a, b) => isCity(a) && isCity(b));
+  const pasturePieces = g => pieces(g, (a, b) => !a.city && !b.city && a.pasture === b.pasture);
+  function labelCell(comp){   // the cell of a piece nearest its middle, so the name always sits on the piece
+    const mx = comp.reduce((s, x) => s + x.c, 0) / comp.length, my = comp.reduce((s, x) => s + x.r, 0) / comp.length;
+    return comp.reduce((b, x) => (Math.hypot(x.c - mx, x.r - my) < Math.hypot(b.c - mx, b.r - my) ? x : b), comp[0]);
+  }
+  const has = (comp, cr) => comp.some(x => x.c === cr[0] && x.r === cr[1]);
+
+  // Where I am each year: year 0 in Cecilia with the goatherd; then in the other city, walking a few
+  // cells a year toward the island, only ever through city cells.
+  function cityPath(g, from, to){
+    const prev = new Map([[key(...from), null]]), q = [from];
+    while (q.length){
+      const cur = q.shift();
+      if (cur[0] === to[0] && cur[1] === to[1]){ const p = []; let k = cur; while (k){ p.unshift(k); k = prev.get(key(...k)); } return p; }
+      N4.forEach(([dc, dr]) => { const n = [cur[0] + dc, cur[1] + dr];
+        if (inside(...n) && g[n[1] * COLS + n[0]].city && !prev.has(key(...n))){ prev.set(key(...n), cur); q.push(n); } });
+    }
+    return null;
+  }
+  const MEET = [ISLAND[0] + 1, ISLAND[1]];      // the cell beside the island where we meet again
+  const ME = (function(){
+    const out = [[CECILIA[0] + 1, CECILIA[1] + 1], OTHER.slice()];
+    for (let y = 2; y <= LAST; y++){
+      const g = YEARS[y], cur = out[y - 1];
+      let dest = MEET;
+      if (!g[MEET[1] * COLS + MEET[0]].city || !cityPath(g, cur, MEET)){
+        const mine = cityPieces(g).find(p => has(p, cur));            // the city I am in; go deeper toward the island
+        dest = mine.reduce((b, x) => (Math.abs(x.c - ISLAND[0]) + Math.abs(x.r - ISLAND[1]) < Math.abs(b[0] - ISLAND[0]) + Math.abs(b[1] - ISLAND[1]) ? [x.c, x.r] : b), cur);
+      }
+      const path = cityPath(g, cur, dest);
+      out.push(path[Math.min(3, path.length - 1)]);
+    }
+    out[LAST] = MEET.slice();
+    return out;
+  })();
+  // The goatherd: year 0 in Cecilia's street; then on whatever pasture is left nearest him; at last beside the island.
+  const HIM = (function(){
+    const out = [[CECILIA[0], CECILIA[1] + 1]];
+    for (let y = 1; y <= LAST; y++){
+      const g = YEARS[y], cur = out[y - 1];
+      const grass = g.filter(x => !x.city && !(x.c === ISLAND[0] && x.r === ISLAND[1]));
+      out.push(y === LAST || !grass.length ? [ISLAND[0] - 1, ISLAND[1]]
+        : (b => [b.c, b.r])(grass.reduce((b, x) => (Math.abs(x.c - cur[0]) + Math.abs(x.r - cur[1]) < Math.abs(b.c - cur[0]) + Math.abs(b.r - cur[1]) ? x : b), grass[0])));
+    }
+    return out;
+  })();
+  const GOATS = y => Math.max(4, 9 - Math.round(5 * y / LAST));   // fewer, year by year; "几只" at the end
+
+  let year = 0, eyes = 'me';
+  const cellXY = (c, r) => [OX + c * CS, OY + r * CS];
+  const centre = (c, r) => [OX + c * CS + CS / 2, OY + r * CS + CS / 2];
+
+  // Every cell's look is fixed by its position; a pasture's tufts and a city's houses never depend on the year
+  // except for whether the cell is city or grass.
+  const TUFTS = (function(){ const r = SC.rng(51), m = {};
+    for (let row = 0; row < ROWS; row++) for (let c = 0; c < COLS; c++) m[key(c, row)] = [0, 1, 2, 3].map(() => [8 + r() * 44, 10 + r() * 40]);
+    return m; })();
+  const GRASS = ['#5d7a48', '#617f4b', '#58744a', '#668550'];   // four pastures, four greens (not names: the colours are the same in both eyes)
+
+  function ground(ctx, g){
+    g.forEach(x => {
+      const [px, py] = cellXY(x.c, x.r);
+      if (x.city){
+        ctx.fillStyle = C.rule; ctx.fillRect(px, py, CS, CS);
+        ctx.fillStyle = C.dim;                                          // one row of identical houses, in every city cell
+        for (let k = 0; k < 4; k++){ ctx.fillRect(px + 5 + k * 13, py + 22, 10, 16);
+          ctx.beginPath(); ctx.moveTo(px + 4 + k * 13, py + 22); ctx.lineTo(px + 10 + k * 13, py + 15); ctx.lineTo(px + 16 + k * 13, py + 22); ctx.closePath(); ctx.fill(); }
+        ctx.fillStyle = C.sky; ctx.fillRect(px, py + 46, CS, 6);         // the street in front of them
+      } else {
+        ctx.fillStyle = GRASS[x.pasture]; ctx.fillRect(px, py, CS, CS);
+        ctx.strokeStyle = C.chalk; ctx.globalAlpha = .35; ctx.lineWidth = 2;
+        TUFTS[key(x.c, x.r)].forEach(([dx, dy]) => { ctx.beginPath(); ctx.moveTo(px + dx - 4, py + dy + 6); ctx.lineTo(px + dx, py + dy - 4); ctx.lineTo(px + dx + 4, py + dy + 6); ctx.stroke(); });
+        ctx.globalAlpha = 1;
+      }
+    });
+    ctx.strokeStyle = C.sky; ctx.lineWidth = 1;                         // the grid
+    for (let c = 0; c <= COLS; c++){ ctx.beginPath(); ctx.moveTo(OX + c * CS, OY); ctx.lineTo(OX + c * CS, OY + ROWS * CS); ctx.stroke(); }
+    for (let r = 0; r <= ROWS; r++){ ctx.beginPath(); ctx.moveTo(OX, OY + r * CS); ctx.lineTo(OX + COLS * CS, OY + r * CS); ctx.stroke(); }
+    if (N4.every(([dc, dr]) => g[(ISLAND[1] + dr) * COLS + ISLAND[0] + dc].city)){   // grass with roads all round it: a traffic island
+      const [px, py] = cellXY(...ISLAND);
+      ctx.strokeStyle = C.chalk; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+      ctx.strokeRect(px - 6, py - 6, CS + 12, CS + 12); ctx.setLineDash([]);
+    }
+  }
+
+  function goat(ctx, x, y, thin){
+    ctx.fillStyle = C.chalk;
+    ctx.beginPath(); ctx.ellipse(x, y, thin ? 7 : 10, thin ? 4 : 6, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + (thin ? 8 : 11), y - 4, 3.2, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = C.chalk; ctx.lineWidth = 1.5;
+    [-5, -1, 3, 6].forEach(d => { ctx.beginPath(); ctx.moveTo(x + d, y + 3); ctx.lineTo(x + d, y + 10); ctx.stroke(); });
+    if (thin){ ctx.strokeStyle = C.sky; ctx.lineWidth = 1; [-3, 0, 3].forEach(d => { ctx.beginPath(); ctx.moveTo(x + d, y - 3); ctx.lineTo(x + d, y + 3); ctx.stroke(); }); }
+  }
+
+  function people(ctx, y){
+    const g = YEARS[y];
+    const [hx, hy] = centre(...HIM[y]);
+    const inTown = g[HIM[y][1] * COLS + HIM[y][0]].city;
+    const n = GOATS(y), r = SC.rng(900 + y);
+    if (y === LAST){                                                     // bins, and a few thin goats with their heads in them
+      ctx.fillStyle = C.dim; [[-34, 22], [30, 24]].forEach(([dx, dy]) => ctx.fillRect(hx + dx - 9, hy + dy - 12, 18, 22));
+      for (let k = 0; k < n; k++) goat(ctx, hx + [-48, -20, 18, 44][k], hy + [14, 30, 32, 16][k], true);
+    } else {
+      for (let k = 0; k < n; k++){
+        const spread = inTown ? 120 : 34;                                // in a city the goats bolt and scatter
+        goat(ctx, hx + (r() - .5) * spread, hy + 12 + (r() - .5) * spread * .6, false);
+      }
+      if (inTown){ ctx.fillStyle = C.ink; ctx.beginPath(); ctx.ellipse(hx - 56, hy + 28, 12, 6, 0, 0, 6.29); ctx.fill(); }   // the dog, running them together
+    }
+    SC.figure(ctx, C.ink, hx, hy + 6, 1.1, 0);                          // the goatherd, with his staff
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(hx + 14, hy - 40); ctx.lineTo(hx + 14, hy + 8); ctx.stroke();
+    const [mx, my] = centre(...ME[y]);
+    SC.figure(ctx, C.lamp, mx, my + 6, 1.1, 0);                          // me
+  }
+
+  // The only thing the two pairs of eyes change. Drawn last, so nothing covers a name.
+  function names(ctx, g){
+    ctx.font = '700 30px ' + C.display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6; ctx.strokeStyle = C.sky; ctx.fillStyle = C.lamp;
+    const put = (text, cell) => { const [x, y] = centre(cell.c, cell.r); ctx.strokeText(text, x, y - 8); ctx.fillText(text, x, y - 8); };
+    if (eyes === 'him'){
+      const biggest = {};                                              // a meadow is one place to him: its name once, on its biggest piece
+      pasturePieces(g).forEach(p => { const k = p[0].pasture; if (!biggest[k] || p.length > biggest[k].length) biggest[k] = p; });
+      Object.values(biggest).forEach(p => put(PASTURES[p[0].pasture].name, labelCell(p)));
+    } else {
+      const cities = cityPieces(g);
+      if (cities.length === 1) put('切奇利雅', labelCell(cities[0]));
+      else cities.forEach(p => put(has(p, CECILIA) ? '切奇利雅' : '另一座城', labelCell(p)));
+    }
+  }
+
+  function draw(ctx){
+    const grad = ctx.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, C.sky); grad.addColorStop(1, C.skyHi);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    const g = YEARS[year];
+    ground(ctx, g);
+    people(ctx, year);
+    names(ctx, g);
+  }
+
+  const MERGED = YEARS.findIndex(g => cityPieces(g).length === 1);
+  function ui(){
+    const grass = YEARS[year].filter(x => !x.city).length;
+    document.getElementById('meter').textContent = (year === 0 ? '那一年' : '过了很多年 × ' + year) + ' · 草场还剩 ' + grass + ' 格';
+    let cap;
+    if (year === 0) cap = '他说：我和羊有时也穿过城，可我分不清它们。我说：我正相反，我只认得城。';
+    else if (year === LAST) cap = '我在一排排一样的房子中间迷了路，问一个过路人这是哪儿。是他，胡子白了：「这是切奇利雅，真不幸！」他和羊在这里走了很久，还没找到出路。';
+    else if (year < MERGED) cap = '又过了很多年。我认识了不少城，走过几个大陆。我进了另一座城，离切奇利雅很远，在街上越走越深，一直没出城。';
+    else cap = '我还在那座城里走，没出过城。只是它的边上已经挨着别的城了。';
+    document.getElementById('caption').textContent = cap;
+    let moral;
+    if (year === LAST) moral = '「各地都混合起来了」，他说。到处都是切奇利雅；这里以前是鼠尾草场，他的羊认出了交通岛那边的草。';
+    else if (eyes === 'him') moral = '牧羊人的眼睛：草场都有名字。城没有名字，只是把一片草场跟另一片隔开的、没有树叶的地方。';
+    else moral = '我的眼睛：城都有名字。没人住的地方，每块石头、每棵草都跟别的一样。';
+    document.getElementById('moral').textContent = moral;
+    document.getElementById('go').disabled = year === LAST;
+    const b = document.getElementById('eyes');
+    b.textContent = eyes === 'me' ? '换成牧羊人的眼睛' : '换回我的眼睛';
+    b.setAttribute && b.setAttribute('aria-pressed', eyes === 'him' ? 'true' : 'false');
+  }
+
+  const st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  document.getElementById('go').addEventListener('click', () => { if (year < LAST){ year++; ui(); st.redraw(); } });
+  document.getElementById('eyes').addEventListener('click', () => { eyes = eyes === 'me' ? 'him' : 'me'; ui(); st.redraw(); });
+})();
+</script>
+</body>
+</html>
