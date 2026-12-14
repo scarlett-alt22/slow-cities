@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>伊西多拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与记忆 · 之二 · 读到的第 2 座</p>
+    <h1>伊西多拉</h1>
+    <p class="lede">他在灌木丛里骑了很久的马，开始想要一座城。骑一段，就多想出一样来。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="下面是一片灌木地，一个人骑着马。上面是他想着的城：一座广场，几栋房子，一道矮墙，墙上坐着三个老人，留着一个空位。他每骑一段，城里就多一样东西，他也老一些；城里站着的那个他一直是年轻的。进城以后，城跟他想的一模一样，只是广场上没有那个年轻人了，他坐在墙上的空位里"></canvas>
+    <div class="caption" id="caption" style="min-height:3.6em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="go" type="button">再骑一段</button>
+    <button id="look" type="button" aria-pressed="false" disabled>看一眼梦里的</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-04 00:41，12-15 凌晨做的，动手前回原章核过一遍。在灌木地里骑马久了想要一座城，楼里镶海螺的螺旋梯，造得很精的望远镜和小提琴，外来人在两个女人面前拿不定主意时总会碰上第三个，斗鸡斗到赌的人见血，梦里他年轻、到的时候老了，广场上一道墙、老人坐在那儿看年轻人走过去、他也坐进去，都照书。五样东西是一段一段想出来的、骑马的人一段比一段老、城里的他从头到尾不老、墙上那个空位从一开始就在，是我定的。</p>
+
+  <nav class="cities"><a href="./cecilia.html">← 切奇利雅</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: the city he arrives in is the city he dreamed, stroke for stroke. One thing is
+  // different: where he is in it. The empty place on the old men's wall was in the dream all along.
+  const W = 1600, H = 1000;
+  const C = SC.palette();
+  const THINGS = ['螺旋梯', '望远镜', '小提琴', '第三个女人', '斗鸡'];
+  const LAST = THINGS.length;
+  const SQUARE = 600;                                  // the square's ground line
+  const WALL = { x: 1010, y: 556, w: 400, h: 44 };
+  const SEATS = [1060, 1150, 1240, 1340], GAP = 2;     // four places on the wall, three taken
+  const YOUNG = [880, SQUARE + 34];                    // where he stands in the dream
+
+  let ridden = 0, arrived = false, look = 'now';
+
+  function sitter(ctx, color, x, beard){               // an old man on the wall, feet hanging, hands on a stick
+    const y = WALL.y;
+    ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x - 7, y - 47, 8, 0, 6.29); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y - 39); ctx.quadraticCurveTo(x + 6, y - 22, x, y);   // bent back
+    ctx.lineTo(x - 18, y + 2); ctx.lineTo(x - 18, y + 26);                  // knee, shin
+    ctx.moveTo(x, y - 27); ctx.lineTo(x - 24, y - 14);                      // arm
+    ctx.moveTo(x - 26, y - 18); ctx.lineTo(x - 28, y + 28);                 // stick
+    ctx.stroke();
+    if (beard){ ctx.strokeStyle = C.chalk; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x - 12, y - 40); ctx.lineTo(x - 14, y - 30); ctx.moveTo(x - 8, y - 39); ctx.lineTo(x - 10, y - 30); ctx.stroke(); }
+    ctx.restore();
+  }
+  function woman(ctx, color, x, y){
+    ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(x, y - 58, 8, 0, 6.29); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 49); ctx.lineTo(x - 15, y - 4); ctx.lineTo(x + 15, y - 4); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 3, y - 40); ctx.lineTo(x - 17, y - 26); ctx.moveTo(x + 3, y - 40); ctx.lineTo(x + 17, y - 26); ctx.stroke();
+    ctx.restore();
+  }
+  function shell(ctx, x, y, s){                        // a small spiral
+    ctx.beginPath();
+    for (let a = 0; a <= 11; a += .4){ const r = s * a / 11; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; a ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.stroke();
+  }
+
+  // Houses, the square, the wall with three old men, and the young going by. There from the first wish.
+  const HOUSES = [[170, 250, 150], [330, 330, 130], [640, 290, 170], [820, 380, 130], [960, 310, 150], [1120, 240, 130], [1260, 350, 170]];
+  function base(ctx){
+    HOUSES.forEach(([x, top, w], i) => {
+      ctx.fillStyle = C.skyHi; ctx.fillRect(x, top, w, SQUARE - top);
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.strokeRect(x, top, w, SQUARE - top);
+      const rnd = SC.rng(200 + i);
+      for (let wy = top + 24; wy < SQUARE - 90; wy += 46) for (let wx = x + 18; wx < x + w - 24; wx += 36){
+        ctx.globalAlpha = rnd() < .45 ? .8 : .18; ctx.fillStyle = C.lamp; ctx.fillRect(wx, wy, 14, 22);
+      }
+      ctx.globalAlpha = 1;
+    });
+    ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(130, SQUARE); ctx.lineTo(1470, SQUARE); ctx.stroke();
+    ctx.fillStyle = C.rule; ctx.fillRect(WALL.x, WALL.y, WALL.w, WALL.h);
+    ctx.strokeStyle = C.dim; ctx.strokeRect(WALL.x, WALL.y, WALL.w, WALL.h);
+    SEATS.forEach((x, i) => { if (i !== GAP) sitter(ctx, C.ink, x, true); });
+    [790, 1105, 1205].forEach((x, i) => SC.figure(ctx, C.chalk, x, SQUARE + 30 + i * 4, 1.25, .05));   // the young
+  }
+
+  const ITEMS = [
+    function stairs(ctx){                              // a tower with its staircase on the outside, set with shells
+      const x = 480, w = 130, top = 150;
+      ctx.fillStyle = C.rule; ctx.fillRect(x, top, w, SQUARE - top);
+      ctx.strokeStyle = C.dim; ctx.lineWidth = 2; ctx.strokeRect(x, top, w, SQUARE - top);
+      for (let k = 0; k < 8; k++){
+        const y = SQUARE - 20 - k * 54;
+        ctx.strokeStyle = C.lamp; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x - 8, y); ctx.quadraticCurveTo(x + w / 2, y + 4, x + w + 8, y - 30); ctx.stroke();
+        ctx.globalAlpha = .35; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + w + 8, y - 30); ctx.lineTo(x - 8, y - 54); ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.strokeStyle = C.chalk; ctx.lineWidth = 2; [.18, .5, .82].forEach(f => shell(ctx, x + w * f, y - 16 - f * 22, 8));
+      }
+    },
+    function telescope(ctx){                           // on a roof, pointed up
+      const x = 725, y = 290;
+      ctx.strokeStyle = C.chalk; ctx.lineCap = 'round'; ctx.lineWidth = 4;
+      [-22, 0, 22].forEach(d => { ctx.beginPath(); ctx.moveTo(x, y - 48); ctx.lineTo(x + d, y); ctx.stroke(); });
+      ctx.save(); ctx.translate(x, y - 52); ctx.rotate(-.7);
+      ctx.fillStyle = C.lamp; ctx.fillRect(-42, -7, 48, 14); ctx.fillRect(6, -10, 46, 20);
+      ctx.fillStyle = C.chalk; ctx.fillRect(50, -12, 6, 24); ctx.restore();
+    },
+    function violins(ctx){                             // three hanging in a maker's window
+      const x = 340, y = 470;
+      ctx.fillStyle = C.sky; ctx.fillRect(x, y, 110, 100);
+      ctx.strokeStyle = C.lamp; ctx.lineWidth = 3; ctx.strokeRect(x, y, 110, 100);
+      [22, 55, 88].forEach(d => {
+        const vx = x + d, vy = y + 58;
+        ctx.fillStyle = C.lamp;
+        ctx.beginPath(); ctx.ellipse(vx, vy + 16, 13, 14, 0, 0, 6.29); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(vx, vy - 4, 10, 11, 0, 0, 6.29); ctx.fill();
+        ctx.strokeStyle = C.lamp; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(vx, vy - 12); ctx.lineTo(vx, vy - 44); ctx.stroke();
+        ctx.strokeStyle = C.sky; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(vx, vy - 30); ctx.lineTo(vx, vy + 24); ctx.stroke();
+      });
+    },
+    function third(ctx){                               // a stranger between two women, and the third
+      SC.figure(ctx, C.ink, 600, SQUARE + 36, 1.35, 0);
+      woman(ctx, C.chalk, 540, SQUARE + 36); woman(ctx, C.chalk, 655, SQUARE + 36);
+      woman(ctx, C.lamp, 715, SQUARE + 22);
+    },
+    function cocks(ctx){                               // two birds, and the men who bet on them already at each other
+      const y = SQUARE + 40;
+      [[275, 1], [325, -1]].forEach(([x, d], i) => {
+        ctx.fillStyle = i ? C.chalk : C.lamp; ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(x, y - 18, 14, 9, -.5 * d, 0, 6.29); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 14 * d, y - 31, 5, 0, 6.29); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 10 * d, y - 18); ctx.quadraticCurveTo(x - 26 * d, y - 40, x - 30 * d, y - 22); ctx.moveTo(x - 10 * d, y - 18); ctx.quadraticCurveTo(x - 22 * d, y - 30, x - 24 * d, y - 12);
+        ctx.moveTo(x, y - 10); ctx.lineTo(x + 8 * d, y); ctx.stroke();
+      });
+      SC.figure(ctx, C.ink, 195, y, 1.35, .22); SC.figure(ctx, C.ink, 225, y, 1.35, -.22);
+      SC.figure(ctx, C.ink, 385, y, 1.35, .1); SC.figure(ctx, C.ink, 425, y, 1.35, -.1);
+    }
+  ];
+
+  function city(ctx, n){
+    base(ctx);
+    ITEMS.slice(0, n).forEach(f => { ctx.save(); f(ctx); ctx.restore(); });
+  }
+  function him(ctx, where){
+    if (where === 'wall') sitter(ctx, C.lamp, SEATS[GAP], true);
+    else SC.figure(ctx, C.lamp, YOUNG[0], YOUNG[1], 1.4, 0);
+  }
+
+  // The ground he is on: scrub, the horse, and him getting older on it. After he arrives the horse stands alone.
+  const SCRUB = (function(){ const r = SC.rng(2), out = []; for (let i = 0; i < 90; i++) out.push([r() * 2400, 760 + r() * 220, 8 + r() * 16]); return out; })();
+  function ground(ctx){
+    ctx.fillStyle = C.sky; ctx.fillRect(0, 720, W, H - 720);
+    ctx.strokeStyle = '#5d7a48'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    SCRUB.forEach(([x, y, s]) => {
+      const px = ((x - ridden * 310) % 2400 + 2400) % 2400 - 400;
+      if (px > W + 20 || px < -20) return;
+      ctx.beginPath(); [-1, -.4, .3, 1].forEach(d => { ctx.moveTo(px, y); ctx.lineTo(px + d * s, y - s * (1.3 - Math.abs(d) * .5)); }); ctx.stroke();
+    });
+    const x = 1060, y = 900;
+    ctx.fillStyle = C.dim; ctx.strokeStyle = C.dim; ctx.lineWidth = 8;      // the horse
+    ctx.beginPath(); ctx.ellipse(x, y - 62, 58, 23, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 42, y - 72); ctx.lineTo(x + 78, y - 118); ctx.lineWidth = 20; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x + 92, y - 116, 24, 10, .5, 0, 6.29); ctx.fill();
+    ctx.lineWidth = 8; ctx.beginPath(); [[-44, -52], [-30, -22], [32, 24], [44, 56]].forEach(([a, b]) => { ctx.moveTo(x + a, y - 48); ctx.lineTo(x + b, y); }); ctx.stroke();
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x - 56, y - 68); ctx.quadraticCurveTo(x - 84, y - 60, x - 78, y - 24); ctx.stroke();
+    if (!arrived) rider(ctx, x, y - 82, ridden / LAST);
+  }
+  function rider(ctx, x, y, age){                      // age 0..1: the back bends, the hair goes white, a beard comes
+    const bx = x + age * 26, by = y - 62 + age * 16;
+    ctx.strokeStyle = C.lamp; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - age * 16, y - 34, bx, by + 12); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx - 4, by + 28); ctx.lineTo(x + 46, y - 12); ctx.moveTo(x, y); ctx.lineTo(x + 16, y + 34); ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx + 3, by, 11, 0, 6.29); ctx.stroke();
+    const t = age, mix = (a, b) => Math.round(a + (b - a) * t);
+    ctx.strokeStyle = 'rgb(' + mix(70, 238) + ',' + mix(48, 238) + ',' + mix(40, 238) + ')'; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(bx + 3, by, 13, 3.3, 5.6); ctx.stroke();
+    if (age > .5){ ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(bx + 8, by + 10); ctx.lineTo(bx + 10, by + 12 + age * 14); ctx.stroke(); }
+  }
+
+  function draw(ctx){
+    const grad = ctx.createLinearGradient(0, 0, 0, H); grad.addColorStop(0, C.sky); grad.addColorStop(1, C.skyHi);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    ground(ctx);
+    city(ctx, ridden);
+    him(ctx, arrived && look === 'now' ? 'wall' : 'square');
+  }
+
+  function ui(){
+    const $ = id => document.getElementById(id), list = THINGS.slice(0, ridden).join('、'), now = arrived && look === 'now';
+    $('meter').textContent = (now ? '记得：' : '想要：') + (list || '一座城');
+    $('caption').textContent = [
+      '四周全是灌木。他想要一座城，有广场，有人走来走去，他自己也在里面。',
+      '楼里该有螺旋的楼梯，镶满海螺。',
+      '那里的人会造望远镜，造得很精。',
+      '还会造小提琴，一把一把挂在窗里。',
+      '外来的人在两个女人面前拿不定主意，总会碰上第三个。',
+      '还有斗鸡，斗着斗着，下注的人自己打出血来。'
+    ][ridden];
+    if (arrived) $('caption').textContent = now ? '到了，是伊西多拉。广场上有一道墙，老人们坐着看年轻人走过去。他坐在他们中间。' : '梦里的这座城也有这道墙，墙上有个空位。';
+    $('moral').textContent = !arrived ? (ridden === 0 ? '' : ridden < LAST ? '城里的那个他站在广场上。骑马的这个他，又老了一些。' : '都想齐了。前面就是城门。')
+      : now ? '一样不少，都在这里。他当初想要的，现在是他记得的。' : '跟他到的这座比，只差一处：他站在广场上，正年轻。';
+    $('go').textContent = ridden < LAST ? '再骑一段' : '进城';
+    $('go').disabled = arrived;
+    $('look').disabled = !arrived;
+    $('look').textContent = arrived && look === 'dream' ? '回到墙上' : '看一眼梦里的';
+    $('look').setAttribute('aria-pressed', look === 'dream' ? 'true' : 'false');
+  }
+
+  const st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  document.getElementById('go').addEventListener('click', () => {
+    if (ridden < LAST) ridden++; else if (!arrived) arrived = true; else return;
+    ui(); st.redraw();
+  });
+  document.getElementById('look').addEventListener('click', () => { if (!arrived) return; look = look === 'now' ? 'dream' : 'now'; ui(); st.redraw(); });
+})();
+</script>
+</body>
+</html>
