@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>贝莱尼切 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">隐蔽的城市 · 之五 · 读到的第 55 座</p>
+    <h1>贝莱尼切</h1>
+    <p class="lede">一座不公正的城，里面藏着一座公正的城。那一座里面，又藏着一座。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="暗红的一座城，边上一圈三条竖线的花纹。城里偏在一边有一粒青灰色的种子，里面是钢丝、管子、滑轮缠着大齿轮。那一粒里又偏着一粒暗红的，暗红的里面又有一粒青灰的，一层套一层，越往里越小，往里看永远还有下一粒"></canvas>
+    <div class="caption" id="caption" style="min-height:5em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="in" type="button">往里看</button>
+    <button id="out" type="button" disabled>往外退</button>
+    <button id="year" type="button">过些年</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-12 22:30，12-16 凌晨做的，动手前回原章核过一遍。绞肉机上的三条竖线花纹、圆柱顶板和排挡间饰，店铺后面、楼梯底下的钢丝管子滑轮活塞配重缠着大齿轮，凭引号和括号的念法相认，大米芹菜汤、煮蚕豆、炸嫩菜瓜，公正的种子里那颗「自己更公正」的毒种在怨恨里发芽，不公里又醒来一个爱公正的人、像推开一扇窗，新胚胎里一个想用不公手段施行公正的小点，不是轮流、未来所有的贝莱尼切此刻已经在了、有时一个含着一个，都照书。一层画成一粒偏在一边的种子、往里看永远还有下一粒、「过些年」画面一笔不动、第五层以后不配字，是我定的。</p>
+
+  <nav class="cities"><a href="./isidora.html">← 伊西多拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: every Berenice is already here, one wrapped inside the other. Looking further in is the only
+  // thing that moves. Time passing changes nothing on the screen, because they do not take turns.
+  const W = 1600, H = 1000, SX = 800, SY = 500, RS = 520;   // the city you are looking at fills a circle of RS px
+  const Q = .3;                                            // a seed is this much of the city around it
+  const UNJUST = { fill: '#5e2a27', line: '#e8a64e' }, JUST = { fill: '#1f3a3c', line: '#c9dde4' };
+  const kind = k => k % 2 ? JUST : UNJUST;
+  function off(k){                                         // where seed k sits inside k-1, in units of k-1's radius
+    const a = 1.1 + k * 2.39;
+    return [Math.cos(a) * .44, Math.sin(a) * .44];
+  }
+  const CAPTIONS = [
+    '不公正的贝莱尼切。连绞肉机上都刻着三条竖线的花纹、圆柱顶板和排挡间饰；擦洗的人仰起下巴、把头探出栏杆去看门厅，觉得自己像个囚犯，个子也矮了。',
+    '藏在店铺后面、楼梯底下的贝莱尼切，是公正的一座：钢丝、管子、滑轮、活塞、配重，像藤一样缠着大齿轮。他们凭引号和括号的念法认出彼此，喝大米芹菜汤，吃煮蚕豆、炸嫩菜瓜。',
+    '公正的种子里埋着一颗毒种：认定自己比那些自称公正的人更公正。它在怨恨和报复里发芽，想取而代之。一座不公正的城，正从两层叶鞘里钻出来。',
+    '可在这座不公正的城里，又有一个热爱公正的人醒了，像有人一把推开窗。还没有章法，却能搭起一座比从前更公正的城。',
+    '细看这个新的胚胎：里面一个小点在扩大，越来越想用不公的强制去施行公正。也许是一座庞大都市的胚胎……'
+  ];
+  const BEYOND = '书写到这里是一个省略号。往里还有，没有字了。';
+
+  let depth = 0, years = 0, anim = null, st;
+
+  // ---- the two kinds of city, drawn in a unit circle (centre 0,0, radius 1); px = how big 1 is on screen ----
+  function triglyphs(ctx, px, n, r){                       // the frieze: three upright strokes, then a plain panel
+    ctx.lineWidth = 2.2 / px;
+    for (let i = 0; i < n; i++){
+      const a = i / n * 6.2832;
+      ctx.save(); ctx.rotate(a); ctx.translate(0, -r);
+      ctx.beginPath(); [-.024, 0, .024].forEach(d => { ctx.moveTo(d, -.035); ctx.lineTo(d, .035); }); ctx.stroke();
+      ctx.strokeRect(.06, -.03, .07, .06);
+      ctx.restore();
+    }
+  }
+  function column(ctx, px, x, y, h){                       // shaft and the flat slab on top
+    ctx.lineWidth = 2 / px;
+    ctx.strokeRect(x - .025, y - h, .05, h);
+    ctx.fillRect(x - .045, y - h - .02, .09, .02);
+  }
+  function grinder(ctx, px, x, y){                         // a meat-grinder, decorated like a temple
+    ctx.lineWidth = 2.4 / px;
+    ctx.beginPath(); ctx.moveTo(x - .07, y - .14); ctx.lineTo(x + .07, y - .14); ctx.lineTo(x + .035, y - .07); ctx.lineTo(x - .035, y - .07); ctx.closePath(); ctx.stroke();
+    ctx.strokeRect(x - .045, y - .07, .09, .08);
+    ctx.beginPath(); [-.02, 0, .02].forEach(d => { ctx.moveTo(x + d, y - .055); ctx.lineTo(x + d, y - .005); }); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + .045, y - .03); ctx.lineTo(x + .1, y - .03); ctx.lineTo(x + .1, y - .08); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x + .1, y - .09, .012, 0, 6.29); ctx.stroke();
+  }
+  function person(ctx, px, color, x, y, s, tilt){
+    ctx.save(); ctx.translate(x, y); ctx.scale(s / 40, s / 40); SC.figure(ctx, color, 0, 0, 1 / 1, tilt); ctx.restore();
+  }
+  function unjust(ctx, px, k){
+    const c = kind(k);
+    ctx.strokeStyle = c.line; ctx.fillStyle = c.line;
+    triglyphs(ctx, px, 28, .9);
+    [-.6, -.42, -.24, .3, .48].forEach(x => column(ctx, px, x, .55, .36));
+    if (k === 0){
+      grinder(ctx, px, -.05, .5); grinder(ctx, px, .14, .5);
+      person(ctx, px, c.line, .05, .62, .11, -.35);        // the one who scrubs, chin up
+      ctx.lineWidth = 2 / px; ctx.beginPath(); ctx.moveTo(-.2, .56); ctx.lineTo(.3, .56); ctx.stroke();   // the railing
+    }
+    if (k === 2){                                          // one climbing the pedestal the other stands on
+      ctx.lineWidth = 2 / px; ctx.strokeRect(.1, .38, .16, .17);
+      person(ctx, px, c.line, .18, .38, .12, 0);
+      person(ctx, px, c.line, .05, .55, .12, .45);
+    }
+    if (k === 4){                                          // the small dot that is spreading, and a city's worth of roofs
+      ctx.lineWidth = 1.6 / px;
+      [.02, .045, .075, .11].forEach((r, i) => { ctx.globalAlpha = 1 - i * .22; ctx.beginPath(); ctx.arc(.12, .38, r, 0, 6.29); ctx.stroke(); });
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(.12, .38, .012, 0, 6.29); ctx.fill();
+      const r = SC.rng(4); ctx.beginPath(); ctx.moveTo(-.3, .2);
+      for (let x = -.3; x < .02; x += .03){ const h = .04 + r() * .12; ctx.lineTo(x, .2 - h); ctx.lineTo(x + .03, .2 - h); }
+      ctx.lineTo(.02, .2); ctx.stroke();
+    }
+  }
+  function gear(ctx, px, x, y, r, teeth){
+    ctx.lineWidth = 2.4 / px; ctx.beginPath();
+    for (let i = 0; i <= teeth * 2; i++){ const a = i / (teeth * 2) * 6.2832, rr = i % 2 ? r : r * 1.12; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, r * .25, 0, 6.29); ctx.stroke();
+  }
+  function just(ctx, px, k){
+    const c = kind(k);
+    ctx.strokeStyle = c.line; ctx.fillStyle = c.line;
+    gear(ctx, px, -.15, .38, .2, 14);
+    ctx.lineWidth = 3 / px; ctx.beginPath();                // a pipe going round the gear the way a creeper does
+    for (let a = 0; a <= 9.5; a += .15){ const r = .27 + a * .03; ctx.lineTo(-.15 + Math.cos(a) * r, .38 + Math.sin(a) * r * .8); }
+    ctx.stroke();
+    [[.32, -.2], [.42, .05], [.25, .3]].forEach(([x, y]) => {   // pulleys, a wire over each, a weight on the end
+      ctx.lineWidth = 2 / px; ctx.beginPath(); ctx.arc(x, y, .04, 0, 6.29); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + .04, y); ctx.lineTo(x + .04, y + .16); ctx.stroke();
+      ctx.fillRect(x + .025, y + .16, .03, .045);
+    });
+    ctx.lineWidth = 2 / px; ctx.strokeRect(-.62, -.05, .05, .2); ctx.beginPath(); ctx.moveTo(-.595, -.05); ctx.lineTo(-.595, -.16); ctx.stroke();   // a piston
+    if (k === 1){
+      [['「 」', -.5, .68], ['（ ）', -.32, .7]].forEach(([s, x, y]) => {   // how they know each other: the way they say these
+        person(ctx, px, c.line, x, y, .12, 0);
+        ctx.save(); ctx.translate(x, y - .15); ctx.scale(1 / px, 1 / px);       // text at screen size, not at .07 of a pixel
+        ctx.font = '400 ' + (.07 * px).toFixed(1) + 'px ' + SC.palette().display; ctx.textAlign = 'center'; ctx.fillText(s, 0, 0);
+        ctx.restore();
+      });
+      ctx.lineWidth = 2 / px; ctx.beginPath(); ctx.arc(.1, .62, .06, 0, 3.1416); ctx.stroke();   // a bowl of soup
+      ctx.beginPath(); ctx.moveTo(.04, .62); ctx.lineTo(.16, .62); ctx.stroke();
+    }
+    if (k === 3){                                          // a window thrown open
+      ctx.lineWidth = 2.4 / px; ctx.strokeRect(.08, .4, .14, .2);
+      ctx.beginPath(); ctx.moveTo(.08, .4); ctx.lineTo(-.02, .36); ctx.lineTo(-.02, .64); ctx.lineTo(.08, .6); ctx.stroke();
+      ctx.globalAlpha = .35; ctx.fillRect(.08, .4, .14, .2); ctx.globalAlpha = 1;
+    }
+  }
+
+  // ---- one city: its double sheath, its ground, its own things, at centre (x,y) with radius px on screen ----
+  function level(ctx, k, x, y, px, whole){
+    const c = kind(k);
+    ctx.save();
+    if (whole){ ctx.fillStyle = c.fill; ctx.fillRect(0, 0, W, H); }
+    else {
+      ctx.strokeStyle = kind(k - 1).line; ctx.globalAlpha = .7;
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, px * 1.07, 0, 6.29); ctx.stroke();
+      ctx.globalAlpha = 1; ctx.fillStyle = c.fill; ctx.beginPath(); ctx.arc(x, y, px, 0, 6.29); ctx.fill();
+      ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(x, y, px * 1.02, 0, 6.29); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, px, 0, 6.29); ctx.clip();
+    }
+    if (px > 6){ ctx.translate(x, y); ctx.scale(px, px); (k % 2 ? just : unjust)(ctx, px, k); }
+    ctx.restore();
+  }
+
+  function cameraF(t){
+    if (!anim) return depth;
+    const p = Math.max(0, Math.min(1, (t - anim.t0) / 1.1));   // with reduced motion there is no anim at all (see move)
+    const e = p * p * (3 - 2 * p), f = anim.from + (anim.to - anim.from) * e;
+    if (p >= 1) anim = null;
+    return f;
+  }
+
+  function draw(ctx, t){
+    const f = Math.max(0, cameraF(t)), base = Math.floor(f + 1e-9), frac = f - base;
+    // Everything in units of city `base` (centre 0,0, radius 1). The camera slides toward the seed inside it.
+    const rc = Math.pow(Q, frac), o = off(base + 1), k1 = (1 - rc) / (1 - Q), cc = [o[0] * k1, o[1] * k1];
+    const scr = (p, r) => [SX + (p[0] - cc[0]) * RS / rc, SY + (p[1] - cc[1]) * RS / rc, r * RS / rc];
+    let top = Math.max(0, base - 1), p = [0, 0], r = 1;
+    if (top < base){ const ob = off(base); p = [-ob[0] / Q, -ob[1] / Q]; r = 1 / Q; }
+    if (top === 0){ const s = scr(p, r); level(ctx, 0, s[0], s[1], s[2], true); }
+    else { ctx.fillStyle = kind(top - 1).fill; ctx.fillRect(0, 0, W, H); const s = scr(p, r); level(ctx, top, s[0], s[1], s[2], false); }
+    for (let k = top + 1; ; k++){
+      const ok = off(k); p = [p[0] + ok[0] * r, p[1] + ok[1] * r]; r *= Q;
+      const s = scr(p, r);
+      if (s[2] < 1.5) break;
+      level(ctx, k, s[0], s[1], s[2], false);
+    }
+  }
+
+  function ui(){
+    const $ = id => document.getElementById(id);
+    $('caption').textContent = depth < CAPTIONS.length ? CAPTIONS[depth] : BEYOND;
+    $('meter').textContent = '第 ' + (depth + 1) + ' 层 · ' + (depth % 2 ? '公正的' : '不公正的') + (years ? ' · 过了 ' + years * 10 + ' 年' : '');
+    $('moral').textContent = years ? '又过了十年，画面一笔没动。不是一座接一座轮流来：未来所有的贝莱尼切此刻已经在了，有时一个含着一个，贴得紧紧的，分不开。'
+      : depth ? '外面那一层还在，边上看得见。' : '';
+    $('out').disabled = depth === 0;
+  }
+
+  function move(d){
+    const from = anim ? cameraF(performance.now() / 1000) : depth;
+    depth = Math.max(0, depth + d);
+    anim = st.reduce ? null : { from, to: depth, t0: performance.now() / 1000 };
+    ui(); st.redraw();
+  }
+
+  const h = typeof location !== 'undefined' && /d=(\d+)/.exec(location.hash);   // #d=3 opens at the fourth layer
+  if (h) depth = Math.min(60, +h[1]);
+  st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  document.getElementById('in').addEventListener('click', () => move(1));
+  document.getElementById('out').addEventListener('click', () => { if (depth > 0) move(-1); });
+  document.getElementById('year').addEventListener('click', () => { years++; ui(); st.redraw(); });
+})();
+</script>
+</body>
+</html>
