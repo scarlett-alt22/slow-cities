@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>迪奥米拉 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与记忆 · 之一 · 读到的第 1 座</p>
+    <h1>迪奥米拉</h1>
+    <p class="lede">它最珍贵的东西不在城里看得见的地方：是羡慕。羡慕那些觉得自己曾经度过这样一个夜晚、而且那时是幸福的人。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一座城的天际线：两排六十个银色圆顶，左边一座水晶剧场，四尊青铜神像，右边塔楼顶上一只金鸡。下面一排店面，七家炸食店的门，右边二楼一个凉台上站着一个女人。最下面是铅板铺的街，街上有人来回走，一个旅客站在中间"></canvas>
+    <div class="caption" id="caption" style="min-height:5em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="dusk" type="button">等到九月的黄昏</button>
+    <button id="year" type="button" disabled>过一年，再来</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-03 22:59，是这本书的第一座城；12-17 凌晨做的，动手前回原章核过一遍。向东走三天、六十个银色圆顶、众神的青铜像、铅板铺的街、一座水晶剧场、塔楼上每天报晓的金鸡、这些旅客在别的城市也见过、九月的黄昏白天渐短、炸食店门口同时亮起多彩的灯、某处凉台上一个女人喊「啊！」、羡慕那些觉得自己曾经度过这样一个夜晚并且那时是幸福的人，都照书。街上哪几个人停下抬头、他们跟别人一模一样，第二年你也停下、你去年的位置上站着一个新来的旅客，是我加的：书只说了羡慕，没说羡慕的是谁、他们是不是真的度过过那样一个夜晚。</p>
+
+  <nav class="cities"><a href="./berenice.html">← 贝莱尼切</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: everything you can point at, travellers have seen in other cities. What only Diomira has is one
+  // September dusk, the lamps of the fry shops coming on all at once, a woman crying out on a balcony, and the envy
+  // of people who believe they once lived an evening like this and were happy then. Those people look exactly like
+  // everyone else in the street until the lamps come on; then they stop and look up.
+  const W = 1600, H = 1000;
+  const DAY = '#c9d6df', DUSK = '#2b2540', WALL_DAY = '#a89a8c', WALL_DUSK = '#4a3f45';
+  const SILVER = '#d4d8de', GOLD = '#e0ae36', BRONZE = '#8f5e2e', LEAD = '#5d6267';
+  const FOLK = '#ece4d6', YOU = '#ffe28a', NEW = '#9fd3ff';
+  const LAMPS = ['#ff6b5a', '#ffd25a', '#5fd0ff', '#8be27a', '#ff86d2', '#ffa04a', '#b28aff'];
+  const SHOP_X = LAMPS.map((_, i) => 150 + i * 190);
+  const BELIEVERS = [2, 5, 8, 10];
+  const YOU_X = 820, YOU_LATER = 980;
+  const r = SC.rng(1103);
+  const WALKERS = Array.from({ length: 12 }, (_, i) => ({
+    x0: r() * 1700, v: (30 + r() * 40) * (r() < .5 ? -1 : 1), y: 715 + r() * 70, believes: BELIEVERS.includes(i)
+  }));
+
+  const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;   // not st.reduce: the stage draws once before st exists
+  let dusk = false, duskT0 = 0, year = 0, st;
+
+  function hex(c){ return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); }
+  function mix(a, b, e){ const A = hex(a), B = hex(b); return 'rgb(' + A.map((v, i) => Math.round(v + (B[i] - v) * e)).join(',') + ')'; }
+  const clamp = v => Math.max(0, Math.min(1, v));
+
+  function sky(ctx, e){ ctx.fillStyle = mix(DAY, DUSK, e); ctx.fillRect(0, 0, W, 400); }
+  function dome(ctx, x, y, rad){
+    ctx.fillStyle = SILVER; ctx.beginPath(); ctx.arc(x, y, rad, Math.PI, 0); ctx.lineTo(x + rad, y + 14); ctx.lineTo(x - rad, y + 14); ctx.fill();
+    ctx.fillRect(x - 1.5, y - rad - 9, 3, 9);
+  }
+  function theater(ctx){                                   // a crystal theatre: you see the sky through it
+    ctx.save(); ctx.globalAlpha = .35; ctx.fillStyle = '#e6f6fb';
+    ctx.beginPath(); ctx.moveTo(230, 400); ctx.lineTo(260, 310); ctx.lineTo(390, 270); ctx.lineTo(520, 310); ctx.lineTo(550, 400); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = .9; ctx.strokeStyle = '#e6f6fb'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); [300, 350, 390, 430, 480].forEach(x => { ctx.moveTo(x, 400); ctx.lineTo(390, 270); }); ctx.stroke();
+    ctx.restore();
+  }
+  function statue(ctx, x){
+    ctx.fillStyle = BRONZE; ctx.fillRect(x - 22, 370, 44, 30);
+    SC.figure(ctx, BRONZE, x, 370, 1.3, 0);
+  }
+  function cock(ctx, x, y){                                // the golden cock that crows every morning
+    ctx.fillStyle = GOLD; ctx.beginPath(); ctx.ellipse(x, y, 16, 11, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + 13, y - 12, 7, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 14, y - 4); ctx.lineTo(x - 30, y - 22); ctx.lineTo(x - 22, y + 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x + 19, y - 13); ctx.lineTo(x + 27, y - 10); ctx.lineTo(x + 19, y - 8); ctx.fill();
+    ctx.fillRect(x - 1, y + 10, 2, 12);
+  }
+  function tower(ctx, e){
+    ctx.fillStyle = mix('#b9aa98', '#3e3540', e); ctx.fillRect(1480, 120, 56, 280);
+    cock(ctx, 1508, 96);
+  }
+  function lamp(ctx, i, color){                            // a fry shop's lamp, on
+    const x = SHOP_X[i];
+    ctx.save(); ctx.globalAlpha = .25; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, 530, 40, 0, 6.29); ctx.fill();
+    ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(x, 530, 11, 0, 6.29); ctx.fill();
+    ctx.globalAlpha = .4; ctx.fillRect(x - 32, 560, 64, 80); ctx.restore();
+  }
+  function cry(ctx){
+    ctx.save(); ctx.fillStyle = '#fff3d6'; ctx.font = '700 44px ' + SC.palette().display; ctx.textAlign = 'right';
+    ctx.fillText('啊！', 1408, 440); ctx.restore();
+  }
+  function person(ctx, role, x, y, look){
+    const color = role === 'you' ? YOU : role === 'new' ? NEW : FOLK;
+    SC.figure(ctx, color, x, y, 1.6, look ? -.32 : 0);
+  }
+
+  function draw(ctx, t){
+    const e = dusk ? (REDUCED ? 1 : clamp((t - duskT0) / 2.5)) : 0;
+    sky(ctx, e);
+    for (let i = 0; i < 60; i++){ const row = i < 30 ? 0 : 1; dome(ctx, 90 + (i % 30) * 46 + row * 23, 334 + row * 30, 19); }
+    theater(ctx);
+    [690, 820, 950, 1080].forEach(x => statue(ctx, x));
+    tower(ctx, e);
+    ctx.fillStyle = mix(WALL_DAY, WALL_DUSK, e); ctx.fillRect(0, 400, W, 240);   // the street front
+    ctx.fillStyle = mix('#6d6259', '#1d1820', e);
+    SHOP_X.forEach(x => ctx.fillRect(x - 32, 560, 64, 80));                     // fry-shop doors
+    for (let x = 60; x < W; x += 95) if (!SHOP_X.some(s => Math.abs(s - x) < 60)) ctx.fillRect(x, 440, 34, 46);
+    ctx.fillRect(1360, 470, 150, 8); ctx.fillRect(1360, 478, 4, 34); ctx.fillRect(1506, 478, 4, 34);   // the balcony
+    SC.figure(ctx, FOLK, 1440, 470, 1.4, 0);
+    if (dusk){ LAMPS.forEach((c, i) => lamp(ctx, i, c)); cry(ctx); }             // all of them at once
+    ctx.fillStyle = LEAD; ctx.fillRect(0, 640, W, 360);                          // lead-paved street
+    ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath();
+    for (let x = 0; x < W; x += 120){ ctx.moveTo(x, 640); ctx.lineTo(x - 90, 1000); }
+    for (let y = 700; y < H; y += 70){ ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke();
+    WALKERS.forEach(w => {
+      const stops = dusk && w.believes, tt = stops ? Math.min(t, duskT0) : t;
+      const x = ((w.x0 + w.v * tt) % 1700 + 1700) % 1700 - 50;
+      person(ctx, 'walker', x, w.y, stops);
+    });
+    if (year === 0) person(ctx, 'you', YOU_X, 830, false);
+    else { person(ctx, 'new', YOU_X, 830, false); person(ctx, 'you', YOU_LATER, 830, dusk); }
+  }
+
+  const SEEN = '从那里向东走三天，就到迪奥米拉：六十个银色圆顶，众神的青铜像，铅板铺的街，一座水晶剧场，塔楼顶上一只金鸡，每天早上报晓。这些美景旅客都熟悉，在别的城市也见过。';
+  const DUSK_TEXT = '九月的黄昏，白天一天比一天短。炸食店门口多彩的灯同时亮起，某处凉台上一个女人喊了一声：啊！真让人羡慕那些人：他们觉得自己曾经度过这样一个夜晚，而且那时是幸福的。';
+  const AGAIN = '又一年九月，你又来了。银顶、铜像、水晶剧场、金鸡，跟去年一样，跟别的城市也一样。';
+  const AGAIN_DUSK = '灯又同时亮起，女人又喊了一声。这回你也停下抬了头：你觉得自己度过过这样一个夜晚，那时是幸福的。你去年站的地方，站着一个刚到的旅客。';
+
+  function ui(){
+    const $ = id => document.getElementById(id);
+    $('caption').textContent = year === 0 ? (dusk ? DUSK_TEXT : SEEN) : (dusk ? AGAIN_DUSK : AGAIN);
+    $('moral').textContent = !dusk ? '' : year === 0
+      ? '停下来抬头的那几个，跟别人穿得一样、走得一样，灯亮以前看不出来。他们是不是真的度过过那样一个夜晚，看不出来，书也没说。'
+      : '刚到的那个人在羡慕谁，你知道。';
+    $('meter').textContent = '第 ' + (year + 1) + ' 年 · ' + (dusk ? '黄昏' : '白天') + (dusk ? ' · 停下抬头的 ' + (BELIEVERS.length + (year ? 1 : 0)) + ' 人' : '');
+    $('dusk').disabled = dusk;
+    $('year').disabled = !dusk;
+  }
+
+  const h = typeof location !== 'undefined' ? location.hash : '';   // #dusk opens at dusk, #y=1 a year later
+  if (/y=(\d+)/.test(h)) year = Math.min(9, +/y=(\d+)/.exec(h)[1]);
+  if (/dusk/.test(h)) dusk = true;
+  st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  document.getElementById('dusk').addEventListener('click', () => { dusk = true; duskT0 = performance.now() / 1000; ui(); st.redraw(); });
+  document.getElementById('year').addEventListener('click', () => { year++; dusk = false; ui(); st.redraw(); });
+})();
+</script>
+</body>
+</html>
