@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>阿纳斯塔西亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与欲望 · 之二 · 读到的第 5 座</p>
+    <h1>阿纳斯塔西亚</h1>
+    <p class="lede">别人讲给你听的每一样好东西，都会叫醒你一个欲望，再逼你把它压回去。某天早上醒来，它们一起冒出来。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="一座城：几条渠道从四面汇到一处，天上飞着六只风筝，城里有一方花园水池。右边是一个作坊，你站在工作台旁。听人讲一样东西，你头顶冒出一个小点，又沉到你脚下的地里。醒来以后，这些欲望一起长出来，围着你排成半圈；每干一天活，工作台上切出一块石头，形状跟其中一个欲望一模一样，那个欲望随后也变成了石头。全切完以后，石头摆进城门口的铺子，门口来了一个新的旅客"></canvas>
+    <div class="caption" id="caption" style="min-height:4.8em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="hear" type="button">听人讲一样</button>
+    <button id="wake" type="button" disabled>某天清晨醒来</button>
+    <button id="work" type="button" disabled>干一天活：八小时</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-04 02:23；12-18 凌晨做的，动手前回原章核过一遍。往南走三天、许多渠道汇在一起、天上许多风筝；货单上的玛瑙、石华、绿玉髓和各种玉髓，陈年香桃木烤的、抹满牛至的金黄野鸡，花园水池里洗澡、有时邀路人脱了衣服下水的女人；讲这座城只会叫醒你一个个欲望、再逼你压下去；某天清晨在这里醒来，它们一起萌发、把你围住；城看上去就是全部，没有欲望落空，你也是它的一部分；她欣赏你不欣赏的一切，你就安身在欲望里、觉得满足；她的力量时而恶毒时而善良；每天切八小时玛瑙、石华、绿玉髓，你的辛苦给欲望塑形，欲望也给你的辛苦塑形；你以为在享受整座城，其实是她的奴隶，都照书。一小时切一个面、每天那块石头是哪个欲望的样子、切完那个欲望也成了石头、石头摆进城门口的铺子、新来的人听到的货单就是你切的，是我加的：书只说两边互相塑形，没说塑成什么样，也没说后来的人。</p>
+
+  <nav class="cities"><a href="./diomira.html">← 迪奥米拉</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: every good thing someone describes to you wakes a desire, and you are made to press it down again.
+  // One morning in Anastasia they all come up at once and stand around you; no desire is lost. Then you cut agate,
+  // onyx-flower and chrysoprase eight hours a day: your work gives the desire its shape and the desire gives your work
+  // its shape. What I added: the stone of each day is the shape of one desire, the desire becomes that stone, and the
+  // stones go into the shop at the gate, which is what the next traveller hears about.
+  const W = 1600, H = 1000;
+  const ITEMS = [
+    { name: '玛瑙', color: '#c4553f' },
+    { name: '石华', color: '#e3d6b8' },
+    { name: '绿玉髓', color: '#4fae7f' },
+    { name: '各种别的玉髓', color: '#8fb0d8' },
+    { name: '陈年香桃木烤的、抹满牛至的金黄野鸡', color: '#e3a535' },
+    { name: '花园水池里洗澡的女人，有时邀路人下水', color: '#62b6cc' }
+  ];
+  const STONES = [{ name: '玛瑙', color: '#b84a3a' }, { name: '石华', color: '#d6c6a4' }, { name: '绿玉髓', color: '#4aa878' }];
+  const HOURS = 8, DAY_SECS = 4, SINK = 1, GROW = 1.5, GROUND = 800;
+  const r = SC.rng(1104);
+  const SHAPE = ITEMS.map(() => Array.from({ length: HOURS }, () => +(0.62 + r() * 0.38).toFixed(3)));   // one face per hour
+  const YOU = { x: 1150, y: 700 }, RING = { x: 1150, y: 560, r: 230 }, BENCH = { x: 1440, y: 640 };
+  const GATE = { x: 120, y: 760 }, STALL = { x: 330, y: 610 };
+  const KC = ['#e4572e', '#f3a712', '#29335c', '#669bbc', '#a8c686', '#db5461'];
+  const KITES = KC.map((c, i) => ({ x: 130 + i * 240 + r() * 80, y: 50 + r() * 100, c, ph: r() * 6 }));
+  const BLOCKS = Array.from({ length: 22 }, () => ({ x: 40 + r() * 920, y: 300 + r() * 420, w: 40 + r() * 50, h: 30 + r() * 40 }))
+    .filter(b => !(b.x > 640 && b.y > 640) && !(b.x < 470 && b.y > 560));
+
+  const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let heard = 0, heardT = [], woke = false, wakeT = 0, cut = 0, working = false, workT0 = 0, endT = 0, st;
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const ended = () => woke && heard > 0 && cut === heard;
+
+  function outline(ctx, cx, cy, size, shape, faceted){
+    const n = shape.length;
+    const pts = shape.map((k, j) => { const a = j / n * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * size * k, cy + Math.sin(a) * size * k]; });
+    ctx.beginPath();
+    if (faceted){ ctx.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); return pts; }
+    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const m0 = mid(pts[n - 1], pts[0]); ctx.moveTo(m0[0], m0[1]);
+    pts.forEach((p, j) => { const m = mid(p, pts[(j + 1) % n]); ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]); });
+    ctx.closePath(); return pts;
+  }
+  function kite(ctx, k, t){
+    const x = k.x + Math.sin(t * .6 + k.ph) * 14, y = k.y + Math.cos(t * .5 + k.ph) * 8;
+    ctx.fillStyle = k.c; ctx.beginPath(); ctx.moveTo(x, y - 30); ctx.lineTo(x + 20, y); ctx.lineTo(x, y + 34); ctx.lineTo(x - 20, y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(60,50,40,.45)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y + 34); ctx.quadraticCurveTo(x + 30, y + 140, k.x * .6 + 200, 290); ctx.stroke();
+  }
+  function city(ctx, t){
+    ctx.fillStyle = '#bcd3e0'; ctx.fillRect(0, 0, W, 280);
+    KITES.forEach(k => kite(ctx, k, t));
+    ctx.fillStyle = '#d9c49b'; ctx.fillRect(0, 280, W, GROUND - 280);
+    ctx.strokeStyle = '#5d9cc0'; ctx.lineWidth = 24; ctx.lineCap = 'round';                 // many canals, meeting in one place
+    [[0, 360], [0, 600], [180, GROUND], [980, GROUND], [1000, 320], [520, 280]].forEach(p => { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(560, 500); ctx.stroke(); });
+    ctx.fillStyle = '#5d9cc0'; ctx.beginPath(); ctx.arc(560, 500, 40, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#b39a74'; BLOCKS.forEach(b => ctx.fillRect(b.x, b.y, b.w, b.h));
+    ctx.fillStyle = '#9cc58a'; ctx.fillRect(690, 660, 200, 120);                            // the garden pool
+    ctx.fillStyle = '#7cc3d6'; ctx.beginPath(); ctx.ellipse(790, 720, 80, 40, 0, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2;
+    [20, 40].forEach(rr => { ctx.beginPath(); ctx.ellipse(790, 720, rr + (t * 6 % 20), (rr + (t * 6 % 20)) / 2, 0, 0, 6.29); ctx.stroke(); });
+    ctx.fillStyle = '#8a7556'; ctx.fillRect(1010, 280, 12, GROUND - 280);                         // the workshop wall
+    ctx.fillStyle = '#cdb48a'; ctx.fillRect(1022, 280, W - 1022, GROUND - 280);
+    ctx.fillStyle = '#b39c74'; ctx.fillRect(1022, YOU.y + 10, W - 1022, GROUND - YOU.y - 10);   // the workshop floor: what is pressed down goes under it
+    ctx.fillStyle = '#141a2e'; ctx.fillRect(0, GROUND, W, H - GROUND);                     // left dark for the caption
+    ctx.fillStyle = '#6e5a3f'; ctx.fillRect(BENCH.x - 110, BENCH.y + 40, 220, 18); ctx.fillRect(BENCH.x - 100, BENCH.y + 58, 12, 70); ctx.fillRect(BENCH.x + 88, BENCH.y + 58, 12, 70);
+    ctx.fillStyle = '#7d6a4c'; ctx.fillRect(40, STALL.y + 40, 380, 16); ctx.fillRect(GATE.x - 70, 560, 26, GROUND - 560); ctx.fillRect(GATE.x - 70, 560, 120, 22);   // the gate and its shop
+  }
+  function seed(ctx, who, i, depth, x, top){                // a desire woken by a description, then pressed down
+    const y = top + depth * 150;
+    ctx.save(); ctx.globalAlpha = depth >= 1 ? .45 : 1;
+    ctx.fillStyle = who === 'new' ? '#9fd3ff' : ITEMS[i].color; ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.29); ctx.fill(); ctx.restore();
+  }
+  function desire(ctx, i, grow, material){
+    const a = Math.PI + (i + .5) * Math.PI / ITEMS.length;
+    const x = RING.x + Math.cos(a) * RING.r, y = RING.y + Math.sin(a) * RING.r * .8;
+    ctx.save();
+    outline(ctx, x, y, 46 * grow, SHAPE[i], !!material);
+    ctx.fillStyle = material ? material.color : ITEMS[i].color; ctx.fill();
+    ctx.strokeStyle = ITEMS[i].color; ctx.lineWidth = material ? 5 : 2; ctx.stroke();
+    ctx.restore();
+  }
+  function stone(ctx, k, material, faces){                  // today's stone on the bench, one face an hour
+    const pts = outline(ctx, BENCH.x, BENCH.y, 52, SHAPE[k], false);
+    ctx.fillStyle = material.color; ctx.fill();
+    ctx.strokeStyle = 'rgba(40,30,20,.7)'; ctx.lineWidth = 2;
+    for (let j = 0; j < faces; j++){ const p = pts[j], q = pts[(j + 1) % pts.length]; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+  }
+  function gem(ctx, i, material){
+    outline(ctx, 130 + i * 56, STALL.y + 10, 24, SHAPE[i], true);
+    ctx.fillStyle = material.color; ctx.fill(); ctx.strokeStyle = ITEMS[i].color; ctx.lineWidth = 3; ctx.stroke();
+  }
+  function person(ctx, role, x, y){ SC.figure(ctx, role === 'you' ? '#7a3b1e' : '#2f5f8a', x, y, 1.8, 0); }
+
+  function hours(t){ return !working ? 0 : Math.min(HOURS, Math.floor((t - workT0) / DAY_SECS * HOURS)); }
+  function draw(ctx, t){
+    if (working && t - workT0 >= DAY_SECS){ working = false; cut++; if (ended()) endT = t; ui(); }
+    city(ctx, t);
+    person(ctx, 'you', YOU.x, YOU.y);
+    if (!woke) for (let i = 0; i < heard; i++) seed(ctx, 'you', i, REDUCED ? 1 : clamp((t - heardT[i]) / SINK), YOU.x + (i - 2.5) * 34, YOU.y - 110);
+    else {
+      const g = REDUCED ? 1 : clamp((t - wakeT) / GROW);     // all of them from the same frame
+      for (let i = 0; i < heard; i++) desire(ctx, i, g, i < cut ? STONES[i % 3] : null);
+    }
+    if (working) stone(ctx, cut, STONES[cut % 3], hours(t));
+    if (ended()){
+      for (let i = 0; i < cut; i++) gem(ctx, i, STONES[i % 3]);
+      person(ctx, 'new', GATE.x, GATE.y);
+      seed(ctx, 'new', 0, REDUCED ? 1 : clamp((t - endT) / SINK), GATE.x, GATE.y - 120);
+    }
+  }
+
+  const list = n => ITEMS.slice(0, n).map(x => x.name.split('，')[0]).join('、');
+  function caption(){
+    if (!woke && heard === 0) return '一直往南走三天，就到阿纳斯塔西亚：许多渠道在这里汇到一处，天上飞着许多风筝。照理该给你开一张货单。';
+    if (!woke) return '有人跟你讲：' + ITEMS[heard - 1].name + '。你心里醒了一个欲望，又被逼着把它压了回去。讲这座城，讲出来的都是这样。';
+    if (cut === 0 && !working) return '某天清晨你在阿纳斯塔西亚醒来，压下去的欲望一起冒了出来，把你围在中间：' + list(heard) + '。这座城看上去就是全部，没有一个欲望落空，你自己也成了它的一部分。她欣赏你不欣赏的一切，你就住进欲望里，觉得满足。';
+    if (!ended()){ const k = working ? cut : cut - 1;
+      return '你每天切八个小时的玛瑙、石华、绿玉髓。' + (working ? '今天这块' : '昨天那块') + '是' + STONES[k % 3].name + '，切出来正是「' + ITEMS[k].name.split('，')[0] + '」那个欲望的样子；切完以后，那个欲望也变成了这块石头的样子。'; }
+    return '围着你的欲望都成了石头的样子；你切的那些石头，摆进了城门口的铺子。你以为自己在享受整个阿纳斯塔西亚，其实只是她的奴隶。她的力量有时恶毒，有时善良，今天是哪一种，看不出来。';
+  }
+  function ui(){
+    const $ = id => document.getElementById(id);
+    $('caption').textContent = caption();
+    $('moral').textContent = ended() ? '城门口刚到一个人。有人给他念货单：玛瑙、石华、绿玉髓……都是你切的。他心里醒了一个欲望，又压了回去。' : '';
+    $('meter').textContent = !woke ? '听人讲了 ' + heard + ' 样'
+      : '欲望 ' + heard + ' 个 · 切成石头 ' + cut + ' 个' + (working ? ' · 第 ' + (cut + 1) + ' 天，在干活' : '');
+    $('hear').disabled = woke || heard >= ITEMS.length;
+    $('wake').disabled = woke || heard === 0;
+    $('work').disabled = !woke || working || cut >= heard;
+  }
+
+  const h = typeof location !== 'undefined' ? location.hash : '';   // #heard=6&wake&cut=3 opens the page there
+  if (/heard=(\d+)/.test(h)){ heard = Math.min(ITEMS.length, +/heard=(\d+)/.exec(h)[1]); heardT = ITEMS.map(() => -99); }
+  if (/wake/.test(h) && heard > 0){ woke = true; wakeT = -99; }
+  if (woke && /cut=(\d+)/.test(h)){ cut = Math.min(heard, +/cut=(\d+)/.exec(h)[1]); if (ended()) endT = -99; }
+  st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  const t = () => performance.now() / 1000;
+  document.getElementById('hear').addEventListener('click', () => { heardT[heard] = t(); heard++; ui(); st.redraw(); });
+  document.getElementById('wake').addEventListener('click', () => { woke = true; wakeT = t(); ui(); st.redraw(); });
+  document.getElementById('work').addEventListener('click', () => {
+    if (REDUCED){ cut++; if (ended()) endT = t(); }
+    else { working = true; workT0 = t(); }
+    ui(); st.redraw();
+  });
+})();
+</script>
+</body>
+</html>
