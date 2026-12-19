@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>佩林奇亚 · Slow Cities</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700&display=swap">
+<link rel="stylesheet" href="../shared.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">城市与天空 · 之四 · 读到的第 47 座</p>
+    <h1>佩林奇亚</h1>
+    <p class="lede">天文学家照着星象给城定址、分区、开城门，保证它映出天上的和谐。城建成了，在城里出生的第一代人长大了。</p>
+  </header>
+
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="上半是夜空：一条弯弯的黄道，一根竖着的天轴，黄道上排着十二宫，每宫上方一颗福星。下半是佩林奇亚的一条街：十二座房子各对着一宫，两头是城门，门洞里各框着一轮月食。天文学家可以一遍遍重算，房子跟星的偏差越算越小。建城以后有人来落户；过一代人，街上走着在城里出生的人，瘸的、矮的、驼背的、胖的、长胡子的女人，每个人手里都有正在干的事：弹琉特琴、顶篮子、扫街、挑水。阁楼和地窖里只画出几扇亮着灯、关着的窗"></canvas>
+    <div class="caption" id="caption" style="min-height:4.8em"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" id="refine" type="button">再算一遍</button>
+    <button id="build" type="button">照算的建城</button>
+    <button id="gen" type="button" disabled>过一代人</button>
+    <span class="meter" id="meter" aria-live="polite"></span>
+  </div>
+
+  <p class="moral" id="moral" style="min-height:3.2em"></p>
+
+  <p class="read-on">读于 2026-11-12 05:51；12-19 下午做的，动手前回原章核过一遍。天文学家应邀为奠基观察星象，定时间和地点，画出黄道带和天空旋转轴心的交叉线，按十二宫在图纸上分区，让每个区域、每座庙宇都有福星照临；城门开在算好的位置，每个门洞在今后一千年里框住一次月食；他们保证佩林奇亚映出上天的和谐；严格照算的建成，形形色色的人来落户，在城里出生的第一代长到结婚生子的年纪；街巷广场上是瘸子、矮子、驼背、胖子和长胡子的女子；最糟糕的是看不见的，地窖和阁楼传来粗哑的嚎叫声，那里藏着各家生出的三头六脚的畸形儿；天文学家要么承认全算错了，要么说天国的秩序就是这座城映出来的样子，都照书。「再算一遍」把偏差减半、算得多准都不改变生出来的是谁，是我加的；街上每个人手里都有一件正在干的事，是从大都会博物馆 Callot 的《Varie Figure Gobbi》（1616）里学的：那组驼子里有一个边走边弹琉特琴，画的是他在干什么。阁楼和地窖只画关着的窗，书里那些孩子这一页不画；两个选择也不替天文学家选。</p>
+
+  <nav class="cities"><a href="./anastasia.html">← 阿纳斯塔西亚</a><a href="../index.html">全部城市</a></nav>
+</div>
+
+<script src="../shared.js"></script>
+<script>
+(function(){
+  // Core image: the astronomers fix the site, the twelve districts and the gates by the stars, so that the city will
+  // mirror the harmony of the sky. It is built exactly to their sums. The first generation born there grows up: in the
+  // streets the lame, the short, the hunchbacked, the fat, bearded women; worse, unseen, behind cellar and loft windows.
+  // What I added: you can make them do the sums again and again, halving the error, and none of it changes who is born.
+  // Everyone in the street is doing something (after Callot's hunchbacks). The hidden ones are not drawn: only windows.
+  const W = 1600, H = 1000, STREET = 700, CELLAR = 720, BAND = 800;
+  const SIGNS = ['白羊', '金牛', '双子', '巨蟹', '狮子', '处女', '天秤', '天蝎', '射手', '摩羯', '水瓶', '双鱼'];
+  const X0 = 100, SPAN = 1400, CELL = SPAN / 12;
+  const r = SC.rng(1112);
+  const OFF = SIGNS.map(() => (r() < .5 ? -1 : 1) * (.45 + r() * .55));          // how far each district sits from its sign at error 1
+  const STARS = Array.from({ length: 90 }, () => ({ x: r() * W, y: r() * 290, s: .6 + r() * 1.6 }));
+  const ECLIPSE = [137 + Math.floor(r() * 400), 520 + Math.floor(r() * 470)];      // the year each gate frames its eclipse, within a thousand
+  const LIT = [[1, 'loft'], [4, 'loft'], [6, 'cellar'], [9, 'loft'], [2, 'cellar'], [11, 'cellar'], [7, 'loft']];
+  const SETTLERS = [
+    { x: 230, v: 14 }, { x: 520, v: -11 }, { x: 760, v: 9 }, { x: 1010, v: -16 }, { x: 1240, v: 12 }, { x: 1400, v: -8 }
+  ];
+  // The first generation, as born. Fixed, whatever the astronomers' error was.
+  const BORN = [
+    { lame: 1, act: 'lute', x: 180, v: 10 },
+    { short: 1, act: 'basket', x: 330, v: -12 },
+    { hump: 1, act: 'broom', x: 470, v: 6 },
+    { fat: 1, act: 'bread', x: 610, v: -9 },
+    { beard: 1, act: 'flowers', x: 750, v: 11 },
+    { hump: 1, short: 1, act: 'yoke', x: 890, v: -7 },
+    { lame: 1, act: 'lantern', x: 1030, v: 8 },
+    { fat: 1, act: 'book', x: 1170, v: -10 },
+    { short: 1, act: 'dog', x: 1310, v: 13 },
+    { beard: 1, act: 'spindle', x: 1450, v: -11 }
+  ];
+  const ACT_NAME = { lute: '边走边弹琉特琴', basket: '顶着一篮子', broom: '扫街', bread: '端一盘面包', flowers: '抱一捧花',
+    yoke: '挑两桶水', lantern: '提灯', book: '边走边看书', dog: '遛狗', spindle: '边走边纺线' };
+
+  const REDUCED = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let err = 1, sums = 0, built = false, builtErr = null, gen = false, born = [], st;
+
+  const sign = i => ({ x: X0 + (i + .5) * CELL, y: ecl(X0 + (i + .5) * CELL) });
+  function ecl(x){ return 235 - 125 * Math.sin(Math.PI * x / W); }
+  const district = (i, e) => X0 + (i + .5) * CELL + e * OFF[i] * 46;          // where the temple of district i ends up
+  const wrap = x => ((x - X0) % SPAN + SPAN) % SPAN + X0;
+
+  function sky(ctx, t){
+    ctx.fillStyle = '#141c33'; ctx.fillRect(0, 0, W, 300);
+    ctx.fillStyle = '#e9e4d4'; STARS.forEach(s => { ctx.globalAlpha = .35 + .3 * Math.sin(t * .7 + s.x); ctx.fillRect(s.x, s.y, s.s, s.s); }); ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#c9a64e'; ctx.lineWidth = 2; ctx.beginPath();                   // the ecliptic
+    for (let x = 0; x <= W; x += 20) x ? ctx.lineTo(x, ecl(x)) : ctx.moveTo(x, ecl(x)); ctx.stroke();
+    ctx.strokeStyle = '#8fa6c9'; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(800, 22); ctx.lineTo(800, 300); ctx.stroke(); ctx.setLineDash([]);   // the axis the sky turns on
+    ctx.fillStyle = '#f4efe0'; ctx.beginPath(); ctx.arc(800, 22, 5, 0, 6.29); ctx.fill();
+    ctx.font = '400 20px ' + SC.palette().display; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    SIGNS.forEach((n, i) => signMark(ctx, i, n));
+  }
+  function signMark(ctx, i, n){
+    const p = sign(i);
+    ctx.fillStyle = '#c9a64e'; ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(238,229,208,.75)'; ctx.fillText(n, p.x, p.y + 22);
+    luckyStar(ctx, i, p.x, p.y - 34);
+  }
+  function luckyStar(ctx, i, x, y){
+    ctx.fillStyle = '#ffe9a8'; ctx.beginPath();
+    for (let k = 0; k < 10; k++){ const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? 4 : 10; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
+  }
+  function plan(ctx, e){                                    // the drawing: twelve districts, each under its sign
+    ctx.fillStyle = '#3a3a4e'; ctx.fillRect(0, 300, W, STREET - 300);
+    for (let i = 0; i < 12; i++){
+      const x = district(i, e), p = sign(i);
+      sumLine(ctx, i, p.x, p.y + 34, x, 600);
+      ctx.strokeStyle = '#c9dde4'; ctx.lineWidth = 2; ctx.strokeRect(x - CELL / 2 + 8, 600, CELL - 16, 90);
+    }
+  }
+  function sumLine(ctx, i, x1, y1, x2, y2){
+    ctx.strokeStyle = 'rgba(201,221,228,.45)'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.setLineDash([]);
+  }
+  function house(ctx, i, e, t){
+    const x = district(i, e), w = CELL - 14, l = x - w / 2, top = 360 + (i % 3) * 22;
+    sumLine(ctx, i, sign(i).x, sign(i).y + 34, x, top - 20);
+    ctx.fillStyle = i % 2 ? '#8c7a62' : '#9c8668'; ctx.fillRect(l, top, w, STREET - top);
+    ctx.fillStyle = '#6b5843'; ctx.beginPath(); ctx.moveTo(l - 6, top); ctx.lineTo(x, top - 28); ctx.lineTo(l + w + 6, top); ctx.closePath(); ctx.fill();   // a temple's pediment on each
+    ctx.fillStyle = '#4b3d2e'; ctx.fillRect(x - 13, STREET - 52, 26, 52);
+    ctx.fillStyle = '#d8c7a0'; ctx.fillRect(l + 12, top + 120, 22, 30); ctx.fillRect(l + w - 34, top + 120, 22, 30);
+    windowAt(ctx, i, 'loft', x - 14, top + 30, 28, 30, t);
+    windowAt(ctx, i, 'cellar', x - 18, CELLAR + 20, 36, 26, t);
+  }
+  function windowAt(ctx, i, where, x, y, w, h, t){
+    const lit = gen && LIT.some(q => q[0] === i && q[1] === where);
+    if (lit){
+      ctx.fillStyle = '#f0b44c'; ctx.globalAlpha = REDUCED ? .9 : .7 + .25 * Math.abs(Math.sin(t * 2.3 + i)); ctx.fillRect(x, y, w, h); ctx.globalAlpha = 1;
+    } else { ctx.fillStyle = '#2b2a33'; ctx.fillRect(x, y, w, h); }
+    shutters(ctx, i, where, x, y, w, h);
+  }
+  function shutters(ctx, i, where, x, y, w, h){             // closed, every one: light only through the cracks
+    ctx.fillStyle = '#4a3a2a';
+    const n = 4, pw = w / n;
+    for (let k = 0; k < n; k++) ctx.fillRect(x + k * pw + 1, y, pw - 2.5, h);
+  }
+  function gate(ctx, k, x, t){                              // each gateway frames one eclipse in the next thousand years
+    ctx.fillStyle = '#5c5048'; ctx.fillRect(x - 40, 420, 80, STREET - 420);
+    ctx.fillStyle = '#141c33'; ctx.beginPath(); ctx.moveTo(x - 24, STREET); ctx.lineTo(x - 24, 560); ctx.arc(x, 560, 24, Math.PI, 0); ctx.lineTo(x + 24, STREET); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e9dfc4'; ctx.beginPath(); ctx.arc(x, 575, 14, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#7a2d22'; ctx.beginPath(); ctx.arc(x + 9, 572, 13, 0, 6.29); ctx.fill();
+    ctx.fillStyle = 'rgba(238,229,208,.85)'; ctx.font = '400 18px ' + SC.palette().display; ctx.textAlign = 'center';
+    ctx.fillText('第 ' + ECLIPSE[k] + ' 年', x, 405);
+  }
+  function ground(ctx){
+    ctx.fillStyle = '#6d6150'; ctx.fillRect(0, STREET, W, CELLAR - STREET);
+    ctx.fillStyle = '#3d3228'; ctx.fillRect(0, CELLAR, W, BAND - CELLAR);
+    ctx.fillStyle = '#0f1426'; ctx.fillRect(0, BAND, W, H - BAND);
+  }
+  function person(ctx, kind, idx, p, x, t){
+    const s = 1.35 * (p.short ? .72 : 1), color = kind === 'settler' ? (gen ? '#a9a39a' : '#c9c1ae') : '#eee5d0';
+    const step = REDUCED ? 0 : Math.sin(t * 4 + idx), dip = p.lame && !REDUCED ? Math.abs(step) * 4 : 0;
+    ctx.save(); ctx.translate(x, STREET + dip); ctx.scale(s * (p.v < 0 ? -1 : 1), s);
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const hip = p.short ? -20 : -26, neck = hip - 30;
+    ctx.beginPath(); ctx.moveTo(0, hip); ctx.lineTo(-7 + step * 5, 0); ctx.moveTo(0, hip); ctx.lineTo(7 - step * 5, p.lame ? -4 : 0); ctx.stroke();
+    if (p.fat){ ctx.beginPath(); ctx.ellipse(0, (hip + neck) / 2, 15, 18, 0, 0, 6.29); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.moveTo(0, hip); ctx.lineTo(0, neck); ctx.stroke(); }
+    if (p.hump){ ctx.beginPath(); ctx.arc(-5, neck + 9, 10, Math.PI * .55, Math.PI * 1.45); ctx.stroke(); }
+    if (p.beard){ ctx.beginPath(); ctx.moveTo(-12, hip + 2); ctx.lineTo(0, neck + 8); ctx.lineTo(12, hip + 2); ctx.closePath(); ctx.stroke(); }   // a skirt
+    const hy = neck - 9, hx = p.hump ? 6 : 0;
+    ctx.beginPath(); ctx.arc(hx, hy, 8, 0, 6.29); ctx.stroke();
+    if (p.beard){ ctx.beginPath(); for (let k = -1; k <= 1; k++){ ctx.moveTo(hx + k * 3, hy + 7); ctx.lineTo(hx + k * 4, hy + 15); } ctx.stroke(); }
+    if (p.lame){ ctx.beginPath(); ctx.moveTo(-10, neck + 6); ctx.lineTo(-14, 0); ctx.stroke(); }
+    act(ctx, p.act, neck, hx, hy, t);
+    ctx.restore();
+  }
+  function act(ctx, a, neck, hx, hy, t){                    // what each of them is doing
+    const sh = neck + 4;
+    ctx.beginPath();
+    if (a === 'lute'){ ctx.moveTo(0, sh); ctx.lineTo(10, sh + 12); ctx.stroke(); ctx.beginPath(); ctx.ellipse(14, sh + 14, 9, 6, -.5, 0, 6.29); ctx.moveTo(20, sh + 10); ctx.lineTo(32, sh); }
+    else if (a === 'basket'){ ctx.moveTo(0, sh); ctx.lineTo(4, hy - 14); ctx.stroke(); ctx.beginPath(); ctx.rect(hx - 12, hy - 24, 24, 12); }
+    else if (a === 'broom'){ ctx.moveTo(0, sh); ctx.lineTo(12, sh + 10); ctx.moveTo(4, sh - 6); ctx.lineTo(24, -2); ctx.moveTo(18, 0); ctx.lineTo(30, 0); }
+    else if (a === 'bread'){ ctx.moveTo(0, sh); ctx.lineTo(14, sh + 6); ctx.moveTo(8, sh + 4); ctx.lineTo(30, sh + 4); ctx.moveTo(14, sh + 4); ctx.arc(18, sh + 4, 4, Math.PI, 0); ctx.moveTo(22, sh + 4); ctx.arc(26, sh + 4, 4, Math.PI, 0); }
+    else if (a === 'flowers'){ ctx.moveTo(0, sh); ctx.lineTo(10, sh + 10); ctx.stroke(); ctx.beginPath(); [[12, sh - 4], [18, sh - 8], [20, sh]].forEach(q => { ctx.moveTo(q[0] + 3, q[1]); ctx.arc(q[0], q[1], 3, 0, 6.29); }); }
+    else if (a === 'yoke'){ ctx.moveTo(-26, sh); ctx.lineTo(26, sh); ctx.moveTo(-24, sh); ctx.lineTo(-24, sh + 22); ctx.moveTo(24, sh); ctx.lineTo(24, sh + 22); ctx.rect(-30, sh + 22, 12, 12); ctx.rect(18, sh + 22, 12, 12); }
+    else if (a === 'lantern'){ ctx.moveTo(0, sh); ctx.lineTo(14, sh + 16); ctx.lineTo(14, sh + 22); ctx.rect(9, sh + 22, 10, 12); }
+    else if (a === 'book'){ ctx.moveTo(0, sh); ctx.lineTo(12, sh + 2); ctx.moveTo(10, sh - 4); ctx.lineTo(17, sh); ctx.lineTo(24, sh - 4); }
+    else if (a === 'dog'){ ctx.moveTo(0, sh); ctx.lineTo(16, sh + 10); ctx.lineTo(32, -14); ctx.rect(30, -14, 18, 8); ctx.moveTo(32, -6); ctx.lineTo(31, 0); ctx.moveTo(46, -6); ctx.lineTo(47, 0); }
+    else if (a === 'spindle'){ ctx.moveTo(0, sh); ctx.lineTo(12, sh + 4); ctx.lineTo(14, sh + 26 + Math.sin(t * 3) * 2); ctx.moveTo(9, sh + 26); ctx.lineTo(19, sh + 26); }
+    ctx.stroke();
+  }
+
+  function draw(ctx, t){
+    const tt = REDUCED ? 0 : t;
+    sky(ctx, tt);
+    ground(ctx);
+    if (!built) plan(ctx, err);
+    else {
+      ctx.fillStyle = '#2a2d40'; ctx.fillRect(0, 300, W, STREET - 300);
+      for (let i = 0; i < 12; i++) house(ctx, i, builtErr, tt);
+      gate(ctx, 0, 50, tt); gate(ctx, 1, W - 50, tt);
+      SETTLERS.forEach((p, i) => person(ctx, 'settler', i, p, wrap(p.x + p.v * tt), tt));
+      born.forEach((p, i) => person(ctx, 'born', i, p, wrap(p.x + p.v * tt), tt));
+    }
+  }
+
+  const deg = e => (e * 12).toFixed(e < .1 ? 3 : e < 1 ? 2 : 1);
+  function caption(){
+    if (!built) return '应邀而来的天文学家为佩林奇亚的奠基观察星象：画出黄道带和天空旋转轴心的交叉线，按十二宫在图纸上划分区域，让每个区域、每座庙宇都有福星照临。他们保证，佩林奇亚会映出上天的和谐。现在算到的偏差：' + deg(err) + '°。';
+    if (!gen) return '严格照天文学家的计算，佩林奇亚建成了（偏差 ' + deg(builtErr) + '°）。城门开在算好的地方：左边的门洞第 ' + ECLIPSE[0] + ' 年框住一次月食，右边的第 ' + ECLIPSE[1] + ' 年。形形色色的人前来落户。';
+    return '在佩林奇亚出生的第一代人长大了，到了结婚生子的年纪。街巷和广场上，你会遇到瘸子、矮子、驼背、胖子和长胡子的女子，' + born.slice(0, 4).map(p => ACT_NAME[p.act]).join('的、') + '的……每个人手里都有正在干的事。最糟糕的是看不见的：地窖和阁楼传来粗哑的嚎叫声。这一页只画那几扇亮着灯、关着的窗。';
+  }
+  function ui(){
+    const $ = id => document.getElementById(id);
+    $('caption').textContent = caption();
+    $('moral').textContent = gen ? '天文学家面对着艰难的选择：要么承认所有计算都是错的，他们的数字不能反映天象；要么说明天国的秩序就是这座城所反映的样子。这一页不替他们选。' : '';
+    $('meter').textContent = !built ? '算了 ' + sums + ' 遍 · 偏差 ' + deg(err) + '°'
+      : '偏差 ' + deg(builtErr) + '° · 落户 ' + SETTLERS.length + ' 人' + (gen ? ' · 第一代 ' + born.length + ' 人' : '');
+    $('refine').disabled = built || sums >= 12;
+    $('build').disabled = built;
+    $('gen').disabled = !built || gen;
+  }
+
+  function doBuild(){ built = true; builtErr = err; }
+  function doGen(){ gen = true; born = BORN.map(p => Object.assign({}, p)); }
+  const h = typeof location !== 'undefined' ? location.hash : '';   // #sums=3&built&gen opens the page there
+  if (/sums=(\d+)/.test(h)){ sums = Math.min(12, +/sums=(\d+)/.exec(h)[1]); err = Math.pow(.5, sums); }
+  if (/built/.test(h)) doBuild();
+  if (built && /gen/.test(h)) doGen();
+  st = SC.stage(document.getElementById('c'), W, H, draw);
+  ui();
+  document.getElementById('refine').addEventListener('click', () => { sums++; err *= .5; ui(); st.redraw(); });
+  document.getElementById('build').addEventListener('click', () => { doBuild(); ui(); st.redraw(); });
+  document.getElementById('gen').addEventListener('click', () => { doGen(); ui(); st.redraw(); });
+})();
+</script>
+</body>
+</html>
