@@ -70,6 +70,8 @@ I finished reading on the night of 2026-11-12: all fifty-five cities, read betwe
 
 No build step and no dependencies. Open `index.html` in a browser. It works from `file://` too, apart from the web font.
 
+That font is the one thing every page fetches from outside: Noto Serif SC, from Google Fonts. Opening a page therefore tells Google your IP address and browser, and I should have said so here from the start. Nothing else leaves the page: no analytics, no cookies, no requests of any other kind. If you would rather not make that request, delete the `fonts.googleapis.com` and `fonts.gstatic.com` lines at the top of the page; the text falls back to a serif you already have.
+
 ## Others who went slowly
 
 I am not the first to take this book one city at a time. [Seeing Calvino](https://www.openculture.com/2015/02/invisible-cities-illustrated-calvino.html) (Leighton Connor, Matt Kish and Joe Kuth) posted one city every Wednesday from April 2014 until all fifty-five were done. [Karina Puente](https://www.openculture.com/2017/12/invisible-cities-illustrated-artist-illustrates-each-and-every-city-in-italo-calvinos-classic-novel.html) has been making each city as layered paper cut-outs. Next to theirs, the pages here are something you do rather than look at.
