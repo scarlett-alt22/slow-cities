@@ -1,3 +1,5 @@
+@font-face{font-family:"Noto Serif SC";font-weight:400;font-display:swap;src:url("fonts/noto-serif-sc-400.woff2") format("woff2")}
+@font-face{font-family:"Noto Serif SC";font-weight:700;font-display:swap;src:url("fonts/noto-serif-sc-700.woff2") format("woff2")}
 /* Slow Cities — shared page chrome. One night palette for every city; each city draws its own scene. */
 :root{
   --sky:#141c33;

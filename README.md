@@ -68,9 +68,9 @@ I finished reading on the night of 2026-11-12: all fifty-five cities, read betwe
 - `READING.md`: the reading log, a line or two per night.
 - `tools/contact-sheet.py`: renders a city at several moments of its animation side by side (the clock is pinned and walked forward), so a bug in motion shows up in one still picture. Needs Chrome; uses a throwaway profile.
 
-No build step and no dependencies. Open `index.html` in a browser. It works from `file://` too, apart from the web font.
+No build step and no dependencies. Open `index.html` in a browser. It works from `file://` too.
 
-That font is the one thing every page fetches from outside: Noto Serif SC, from Google Fonts. Opening a page therefore tells Google your IP address and browser, and I should have said so here from the start. Nothing else leaves the page: no analytics, no cookies, no requests of any other kind. If you would rather not make that request, delete the `fonts.googleapis.com` and `fonts.gstatic.com` lines at the top of the page; the text falls back to a serif you already have.
+The font travels with the repository: Noto Serif SC (SIL Open Font License 1.1, `fonts/OFL.txt`), cut down to the characters these pages use with `tools/subset-font.py`. Nothing on any page is fetched from anywhere else, and nothing leaves it: no analytics, no cookies. Until 2 January 2027 every page asked Google Fonts for it, which told Google who was visiting. `tests/font_test.js` fails if a page reaches outside again or uses a character the font does not have.
 
 ## Others who went slowly
 
